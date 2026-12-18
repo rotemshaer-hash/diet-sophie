@@ -176,11 +176,12 @@ const glTxt=(gl,main)=>gl<=(main?10:6)?'נמוך':gl<(main?20:12)?'בינוני'
 // מנקים רווחים, מרכאות ותווים נסתרים שנדבקים בהעתקה
 const cleanKey=v=>(v||'').replace(/[\s"'`\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g,'');
 // מפתח Claude משותף עם הסל החכם (sc2-ai). מפתח Gemini נשמר בנפרד, כדי לא לשבש את הסל
-const isGem=k=>/^AIza/.test(k);
+// כל מפתח שאינו של Claude נשלח ל-Gemini של Google (מפתחות Google מגיעים בכמה צורות: AIza…, AQ.… ועוד)
+const isGem=k=>!!k&&!k.startsWith('sk-ant-');
 try{const o=cleanKey(localStorage.getItem('sc2-ai'));if(isGem(o)){localStorage.setItem('diet-gem',o);localStorage.removeItem('sc2-ai')}}catch(e){}
 const KEY=()=>{try{return cleanKey(localStorage.getItem('sc2-ai'))||cleanKey(localStorage.getItem('diet-gem'))}catch(e){return''}};
 function setKey(v){const k=cleanKey(v);if(isGem(k)){localStorage.setItem('diet-gem',k);if(isGem(cleanKey(localStorage.getItem('sc2-ai'))))localStorage.removeItem('sc2-ai')}else{localStorage.removeItem('diet-gem');if(k)localStorage.setItem('sc2-ai',k);else localStorage.removeItem('sc2-ai')}GEMM=null;const el=$('kIn');if(el)el.value=k;const m=$('kMsg');if(m)m.innerHTML=keyMsg(k);toast(k?'המפתח נשמר':'המפתח נמחק')}
-const keyMsg=k=>!k?'':isGem(k)?(k.length<35?`⚠️ מפתח Gemini קצר מדי (${k.length} תווים במקום 39).`:`✓ מפתח Gemini (${k.length} תווים, מסתיים ב-…${k.slice(-4)}). הצילומים ינותחו על ידי Gemini של Google.`):!k.startsWith('sk-ant-')?'⚠️ לא זיהיתי את המפתח. מפתח Claude מתחיל ב-sk-ant-, ומפתח Gemini מתחיל ב-AIza.':k.length<80?`⚠️ המפתח קצר מדי (${k.length} תווים במקום כ-100). כנראה הועתק רק חלק ממנו.`:`✓ המפתח נראה תקין (${k.length} תווים, מסתיים ב-…${k.slice(-4)}).`;
+const keyMsg=k=>!k?'':isGem(k)?(k.length<30?`⚠️ המפתח קצר מדי (${k.length} תווים). כנראה הועתק רק חלק ממנו.`:`✓ נשמר כמפתח Gemini של Google (${k.length} תווים, מתחיל ב-${k.slice(0,4)}… ומסתיים ב-…${k.slice(-4)}). הצילומים ינותחו על ידי Gemini.`):!k.startsWith('sk-ant-')?'⚠️ לא זיהיתי את המפתח. מפתח Claude מתחיל ב-sk-ant-, ומפתח Gemini מתחיל ב-AIza.':k.length<80?`⚠️ המפתח קצר מדי (${k.length} תווים במקום כ-100). כנראה הועתק רק חלק ממנו.`:`✓ המפתח נראה תקין (${k.length} תווים, מסתיים ב-…${k.slice(-4)}).`;
 let SDK=null;
 // Gemini: למי שיש מפתח של Google. בוחרים את דגם ה-flash העדכני מתוך הרשימה שהמפתח רואה
 let GEMM=null;const GEMU='https://generativelanguage.googleapis.com/v1beta/';
