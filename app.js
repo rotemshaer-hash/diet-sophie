@@ -175,11 +175,32 @@ const glTxt=(gl,main)=>gl<=(main?10:6)?'נמוך':gl<(main?20:12)?'בינוני'
 // ===== Claude (אותו מפתח של סל הקניות החכם) =====
 // מנקים רווחים, מרכאות ותווים נסתרים שנדבקים בהעתקה
 const cleanKey=v=>(v||'').replace(/[\s"'`\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g,'');
-const KEY=()=>{try{return cleanKey(localStorage.getItem('sc2-ai'))}catch(e){return''}};
-function setKey(v){const k=cleanKey(v);localStorage.setItem('sc2-ai',k);const el=$('kIn');if(el)el.value=k;const m=$('kMsg');if(m)m.innerHTML=keyMsg(k);toast(k?'המפתח נשמר':'המפתח נמחק')}
-const keyMsg=k=>!k?'':!k.startsWith('sk-ant-')?'⚠️ זה לא נראה כמו מפתח Claude. מפתח תקין מתחיל ב-sk-ant- ואורכו כ-100 תווים.':k.length<80?`⚠️ המפתח קצר מדי (${k.length} תווים במקום כ-100). כנראה הועתק רק חלק ממנו.`:`✓ המפתח נראה תקין (${k.length} תווים, מסתיים ב-…${k.slice(-4)}).`;
+// מפתח Claude משותף עם הסל החכם (sc2-ai). מפתח Gemini נשמר בנפרד, כדי לא לשבש את הסל
+const isGem=k=>/^AIza/.test(k);
+try{const o=cleanKey(localStorage.getItem('sc2-ai'));if(isGem(o)){localStorage.setItem('diet-gem',o);localStorage.removeItem('sc2-ai')}}catch(e){}
+const KEY=()=>{try{return cleanKey(localStorage.getItem('sc2-ai'))||cleanKey(localStorage.getItem('diet-gem'))}catch(e){return''}};
+function setKey(v){const k=cleanKey(v);if(isGem(k)){localStorage.setItem('diet-gem',k);if(isGem(cleanKey(localStorage.getItem('sc2-ai'))))localStorage.removeItem('sc2-ai')}else{localStorage.removeItem('diet-gem');if(k)localStorage.setItem('sc2-ai',k);else localStorage.removeItem('sc2-ai')}GEMM=null;const el=$('kIn');if(el)el.value=k;const m=$('kMsg');if(m)m.innerHTML=keyMsg(k);toast(k?'המפתח נשמר':'המפתח נמחק')}
+const keyMsg=k=>!k?'':isGem(k)?(k.length<35?`⚠️ מפתח Gemini קצר מדי (${k.length} תווים במקום 39).`:`✓ מפתח Gemini (${k.length} תווים, מסתיים ב-…${k.slice(-4)}). הצילומים ינותחו על ידי Gemini של Google.`):!k.startsWith('sk-ant-')?'⚠️ לא זיהיתי את המפתח. מפתח Claude מתחיל ב-sk-ant-, ומפתח Gemini מתחיל ב-AIza.':k.length<80?`⚠️ המפתח קצר מדי (${k.length} תווים במקום כ-100). כנראה הועתק רק חלק ממנו.`:`✓ המפתח נראה תקין (${k.length} תווים, מסתיים ב-…${k.slice(-4)}).`;
 let SDK=null;
-async function claude(content,schema,system){const k=KEY();if(!k)throw new Error('צריך מפתח Claude. אפשר להכניס אותו בלשונית "אני", או בסל הקניות החכם: זה אותו מפתח.');
+// Gemini: למי שיש מפתח של Google. בוחרים את דגם ה-flash העדכני מתוך הרשימה שהמפתח רואה
+let GEMM=null;const GEMU='https://generativelanguage.googleapis.com/v1beta/';
+async function gemModel(k){if(GEMM)return GEMM;let L=[];try{const r=await fetch(GEMU+'models?pageSize=200',{headers:{'x-goog-api-key':k}});if(r.status===400||r.status===401||r.status===403)throw new Error('KEY');const j=await r.json();L=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>m.name.replace('models/',''))}catch(e){if(e.message==='KEY')throw new Error('Google דחתה את מפתח ה-Gemini: הוא לא תקין, בוטל, או שה-Gemini API לא מופעל בו.')}
+ const ok=L.filter(n=>/^gemini-/.test(n)&&!/image|tts|audio|live|embed|vision|thinking|exp|lite/.test(n));const ver=n=>parseFloat((n.match(/gemini-(\d+(\.\d+)?)/)||[])[1]||0);
+ const fl=ok.filter(n=>/flash/.test(n)).sort((a,b)=>ver(b)-ver(a)||(/preview/.test(a)-/preview/.test(b))||a.length-b.length);
+ return GEMM=L.includes('gemini-flash-latest')?'gemini-flash-latest':fl[0]||ok.sort((a,b)=>ver(b)-ver(a))[0]||'gemini-flash-latest'}
+async function gemini(k,content,schema,system){const model=await gemModel(k);
+ const parts=content.map(c=>c.type==='image'?{inline_data:{mime_type:c.source.media_type,data:c.source.data}}:{text:c.text});
+ parts.push({text:'החזר רק JSON תקין, בלי טקסט נוסף ובלי סימוני קוד, בדיוק לפי הסכמה הזו (JSON Schema):\n'+JSON.stringify(schema)});
+ let r;try{r=await fetch(GEMU+'models/'+model+':generateContent',{method:'POST',headers:{'x-goog-api-key':k,'content-type':'application/json'},body:JSON.stringify({system_instruction:{parts:[{text:system}]},contents:[{role:'user',parts}],generationConfig:{responseMimeType:'application/json',temperature:.2,maxOutputTokens:8000}})})}catch(e){throw new Error('אין חיבור לאינטרנט.')}
+ if(!r.ok){let m='';try{m=(await r.json()).error.message||''}catch(e){}
+  if(r.status===429)throw new Error('הגעת למגבלת השימוש של Gemini. נסה שוב בעוד דקה.');
+  if(r.status===400&&/API key/i.test(m)||r.status===401||r.status===403)throw new Error('Google דחתה את מפתח ה-Gemini: הוא לא תקין, בוטל, או שה-Gemini API לא מופעל בו.');
+  if(r.status===404)GEMM=null;throw new Error('שגיאה מ-Gemini: '+m.slice(0,140))}
+ const j=await r.json(),cd=(j.candidates||[])[0];if(!cd||!cd.content)throw new Error('Gemini לא החזיר תשובה לתמונה הזו. נסה תמונה אחרת.');
+ let t=(cd.content.parts||[]).map(p=>p.text||'').join('').trim().replace(/^```(?:json)?/,'').replace(/```$/,'').trim();
+ try{return JSON.parse(t)}catch(e){const a=t.indexOf('{'),b=t.lastIndexOf('}');try{return JSON.parse(t.slice(a,b+1))}catch(e2){throw new Error('לא הצלחתי להבין את התשובה. נסה שוב.')}}}
+async function claude(content,schema,system){const k=KEY();if(!k)throw new Error('צריך מפתח AI (Claude או Gemini). מכניסים אותו במסך "אני", בהגדרות.');
+ if(isGem(k))return gemini(k,content,schema,system);
  SDK=SDK||(await import('https://esm.sh/@anthropic-ai/sdk')).default;
  const client=new SDK({apiKey:k,dangerouslyAllowBrowser:true});
  const req={model:'claude-opus-5-5',max_tokens:8000,betas:['server-side-fallback-2026-07-01'],fallbacks:'default',
@@ -189,7 +210,7 @@ async function claude(content,schema,system){const k=KEY();if(!k)throw new Error
   if(e instanceof SDK.RateLimitError)throw new Error('יותר מדי בקשות. נסה שוב בעוד דקה.');
   if(e instanceof SDK.APIConnectionError)throw new Error('אין חיבור לאינטרנט.');
   if(e instanceof SDK.APIError)throw new Error('שגיאה מ-Claude: '+(e.message||'').slice(0,120));throw e}
- if(res.stop_reason==='refusal')throw new Error('Claude לא יכול לעזור עם הבקשה הזו.');
+ if(res.stop_reason==='refusal')throw new Error('ה-AI לא יכול לעזור עם הבקשה הזו.');
  const t=res.content.filter(c=>c.type==='text').map(c=>c.text).join('');try{return JSON.parse(t)}catch(e){throw new Error('לא הצלחתי להבין את התשובה. נסה שוב.')}}
 function shrink(file,m=1400){return new Promise((ok,no)=>{const im=new Image();im.onload=()=>{const sc=Math.min(1,m/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=im.width*sc;c.height=im.height*sc;c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(im.src);ok(c.toDataURL('image/jpeg',.82).split(',')[1])};im.onerror=()=>no(new Error('לא הצלחתי לקרוא את התמונה'));im.src=URL.createObjectURL(file)})}
 const img=d=>({type:'image',source:{type:'base64',media_type:'image/jpeg',data:d}});
@@ -317,9 +338,9 @@ function addManual(){const n=$('mN').value.trim(),k=+$('mK').value,p=+$('mP').va
 // ===== צילום צלחת =====
 const PLATE={type:'object',additionalProperties:false,required:['items','note'],properties:{note:{type:'string'},items:{type:'array',items:{type:'object',additionalProperties:false,required:['name','grams','kcal','protein'],properties:{name:{type:'string'},grams:{type:'number'},kcal:{type:'number'},protein:{type:'number'}}}}}};
 let plateRes=null;
-function plateSheet(){openSheet(`<h2>📸 צילום צלחת</h2><p class="muted">צלם את הצלחת מלמעלה, באור טוב. Claude יזהה מה יש בה ויעריך כמויות, קלוריות וחלבון. אחר כך אפשר לתקן.</p>
+function plateSheet(){openSheet(`<h2>📸 צילום צלחת</h2><p class="muted">צלם את הצלחת מלמעלה, באור טוב. ה-AI יזהה מה יש בה ויעריך כמויות, קלוריות וחלבון. אחר כך אפשר לתקן.</p>
  <div class="grid2"><button class="btn pri" onclick="pickPhoto(plateGo)">📷 מצלמה</button><button class="btn" onclick="pickPhoto(plateGo,1)">🖼️ מהגלריה</button></div><div id="plateOut"></div>`)}
-async function plateGo(file){const o=$('plateOut');o.innerHTML='<p><span class="spin"></span> Claude מסתכל על הצלחת…</p>';
+async function plateGo(file){const o=$('plateOut');o.innerHTML='<p><span class="spin"></span> ה-AI מסתכל על הצלחת…</p>';
  try{const d=await shrink(file);const res=await claude([img(d),{type:'text',text:'זו צלחת אוכל. זהה כל רכיב, הערך את המשקל בגרם לפי גודל הצלחת והכלים, וחשב קלוריות וחלבון לכל רכיב. כולל שמן ורטבים שנראים. שמות בעברית, קצרים. note: משפט אחד על ההערכה (למשל מה קשה לראות).'}],PLATE,'אתה דיאטן קליני שמעריך ארוחות מתמונה. מדויק ושמרני, לא מנחש רכיבים שלא רואים.');
   plateRes=res;drawPlate()}catch(e){o.innerHTML=`<div class="note">⚠️ ${esc(e.message)}</div>`}}
 function drawPlate(){const R=plateRes,o=$('plateOut');const K=R.items.reduce((a,x)=>a+x.kcal,0),Pr=R.items.reduce((a,x)=>a+x.protein,0);
@@ -488,9 +509,9 @@ function tripSheet(){const t=ME.trip||{from:TODAY(),to:addDays(TODAY(),6),where:
 function tripSave(){const f=$('tF').value,t=$('tT').value;if(!f||!t||t<f){toast('בדוק את התאריכים');return}ME.trip={from:f,to:t,where:$('tW').value.trim(),goal:$('tG').value};DPC={};refit();save();closeSheet();render();toast('החופשה נשמרה')}
 // צילום תפריט של מסעדה: Claude בוחר את המנות שמתאימות ליעד
 const MENUS={type:'object',additionalProperties:false,required:['picks','avoid','tip'],properties:{picks:{type:'array',items:{type:'object',additionalProperties:false,required:['name','why','kcal','protein','ask'],properties:{name:{type:'string'},why:{type:'string'},kcal:{type:'number'},protein:{type:'number'},ask:{type:'string'}}}},avoid:{type:'array',items:{type:'string'}},tip:{type:'string'}}};
-function menuSheet(){openSheet(`<h2>📖 תפריט מסעדה</h2><p class="muted">צלם את התפריט (בכל שפה). Claude יבחר 3 מנות שמתאימות ליעד שלך, ויגיד מה לבקש מהמלצר.</p>
+function menuSheet(){openSheet(`<h2>📖 תפריט מסעדה</h2><p class="muted">צלם את התפריט (בכל שפה). ה-AI יבחר 3 מנות שמתאימות ליעד שלך, ויגיד מה לבקש מהמלצר.</p>
  <div class="grid2"><button class="btn pri" onclick="pickPhoto(menuGo)">📷 מצלמה</button><button class="btn" onclick="pickPhoto(menuGo,1)">🖼️ מהגלריה</button></div><div id="menuOut"></div>`)}
-async function menuGo(file){const o=$('menuOut');o.innerHTML='<p><span class="spin"></span> Claude קורא את התפריט…</p>';
+async function menuGo(file){const o=$('menuOut');o.innerHTML='<p><span class="spin"></span> ה-AI קורא את התפריט…</p>';
  try{const d=await shrink(file,1800),T=targets(),E=eatenOn(TODAY()),p=P();
   const R=await claude([img(d),{type:'text',text:`זה תפריט של מסעדה. בחר 3 מנות שהכי מתאימות לאדם הזה, מהטובה ביותר. נשארו לו היום בערך ${Math.max(300,r(T.kcal-E.k))} קלוריות ו-${Math.max(20,r(T.protein-E.p))} גרם חלבון.${sugarIssue()?' יש לו בעיית סוכר: להעדיף חלבון וירקות, מעט פחמימה, בלי מנות מתוקות ובלי רטבים מתוקים.':''}${(p.allergy||[]).length?' אלרגיות: '+p.allergy.map(a=>ALLERGY[a]||a).join(', ')+'.':''}${(p.dislikes||[]).length?' לא אוכל: '+p.dislikes.join(', ')+'.':''} לכל מנה: name כמו בתפריט ובסוגריים תרגום לעברית, why משפט קצר בעברית, kcal ו-protein הערכה למנה, ask מה לבקש מהמלצר (למשל רוטב בצד), או ריק. avoid: עד 3 מנות מהתפריט שכדאי לוותר עליהן. tip: משפט אחד.`}],MENUS,'אתה דיאטן קליני שעוזר לבחור מנה במסעדה. בוחר רק מנות שכתובות בתפריט, ולא ממציא.');
   o.innerHTML=R.picks.map((x,i)=>`<div class="note"><b>${i+1}. ${esc(x.name)}</b>${esc(x.why)}<div class="tiny">כ-${r(x.kcal)} קל׳ · ${r(x.protein)} ג׳ חלבון${x.ask?' · לבקש: '+esc(x.ask):''}</div><button class="btn sm" style="margin-top:6px" onclick="ME.log.push({id:'l'+Date.now(),date:TODAY(),at:Date.now(),name:this.dataset.n,k:${r(x.kcal)},p:${r(x.protein)},src:'photo'});save();closeSheet();go('today');toast('נוסף ליומן')" data-n="${esc(x.name)}">אכלתי את זה</button></div>`).join('')+(R.avoid.length?`<p class="small muted">עדיף לוותר: ${R.avoid.map(esc).join(', ')}</p>`:'')+`<p class="tiny">${esc(R.tip)} · הערכה בלבד, מנות במסעדה משתנות.</p>`}catch(e){o.innerHTML=`<div class="note">⚠️ ${esc(e.message)}</div>`}}
@@ -559,7 +580,7 @@ function vProfile(){const p=P(),T=targets();const chips=(arr,opts,field)=>Object
  h+=`<div class="card"><h2>🩺 בריאות ${MD}</h2><h3>אבחנות</h3><div>${chips(p.diag||[],Object.fromEntries(Object.entries(DIAG).map(([k,d])=>[k,d.n])),'diag')}</div>
  <h3>תרופות ותוספים</h3>${tagList('meds','שם התרופה + מינון')}
  ${medHits().length?`<p class="tiny">זוהו: ${medHits().map(m=>esc(m.n)).join(', ')}</p>`:''}</div>`;
- h+=`<div class="card"><h2>⚙️ הגדרות</h2><label class="f"><span>מפתח Claude (לצילום צלחת, בדיקות ותוויות). זה אותו מפתח של סל הקניות החכם, ונשמר רק בטלפון.</span><input class="in" type="password" id="kIn" value="${esc(KEY())}" placeholder="sk-ant-…" onchange="setKey(this.value)"></label><p class="tiny" id="kMsg">${keyMsg(KEY())}</p>
+ h+=`<div class="card"><h2>⚙️ הגדרות</h2><label class="f"><span>מפתח AI לצילום צלחת, בדיקות ותוויות: מפתח Claude (מתחיל ב-sk-ant-) או מפתח Gemini (מתחיל ב-AIza). נשמר רק בטלפון.</span><input class="in" type="password" id="kIn" value="${esc(KEY())}" placeholder="sk-ant-…" onchange="setKey(this.value)"></label><p class="tiny" id="kMsg">${keyMsg(KEY())}</p>
  <div class="grid2"><button class="btn" onclick="exportData()">💾 גיבוי לקובץ</button><button class="btn" onclick="$('impFile').click()">📂 טעינת קובץ</button></div>
  <button class="btn full" style="margin-top:10px" onclick="peopleSheet()">👥 החלפת אדם / הוספה</button></div>`;
  $('view').innerHTML=h}
