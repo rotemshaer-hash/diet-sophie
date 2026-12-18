@@ -21,15 +21,18 @@ function roundAmt(k,g){const st=stepOf(k);return Math.max(st,Math.round(g/st)*st
 
 // חלק הקלוריות של כל ארוחה ביום
 const SHARE={b:.27,l:.35,s:.12,d:.26,pre:.08,post:.15,x:.09};
+// עם בעיית סוכר: יותר אוכל בחצי הראשון של היום, ארוחת ערב קלה יותר
+const SHARE_Q={b:.2,l:.36,s:.11,d:.33,pre:.08,post:.14,x:.09};// בוקר קטן ומהיר, ערב עיקרי בבית
+const SHARE_S={b:.29,l:.37,s:.11,d:.23,pre:.08,post:.14,x:.09};
 const MAIN=new Set(['b','l','d']);
 const glCap=(slot,sugar)=>sugar?(MAIN.has(slot)?20:12):1e9;// עומס גליקמי לארוחה: עד 10 נמוך, 11-19 בינוני, 20 ומעלה גבוה
 
 // בונה כמויות ליום שלם: פוגע ביעד הקלוריות והחלבון, ושומר על תקרת עומס גליקמי לארוחה כשצריך.
 // ms: [{id, slot}], K: קלוריות, Pr: חלבון. מחזיר {meals: [[[מזון, גרם]...]...], tot, caps}
-function solve(ms,K,Pr,sugar){
- const sh=ms.reduce((a,m)=>a+(SHARE[m.slot]||.1),0);
+function solve(ms,K,Pr,sugar,SHo){
+ const SH=SHo||(sugar?SHARE_S:SHARE),sh=ms.reduce((a,m)=>a+(SH[m.slot]||.1),0);
  const M=ms.map(m=>{const T=MEALS.find(x=>x.id===m.id),base=nut(T.i),cap=glCap(m.slot,sugar);
-  const s=cl((SHARE[m.slot]||.1)/sh*K/base.k,.5,2.2);
+  const s=cl((SH[m.slot]||.1)/sh*K/base.k,.5,2.2);
   const gC=nut(T.i.filter(([k])=>grp(k)==='C')).gl,gR=base.gl-gC;let c=s;
   if(gC>0&&gR*s+gC*c>cap)c=Math.max(.15*s,(cap-gR*s)/gC);// מקטינים רק את הפחמימה, לא את כל הארוחה
   return{T,s,c,cap}});
@@ -91,12 +94,40 @@ function measured(tr,days){if(!tr||tr.span<14)return null;const full=days.filter
  const intake=full.reduce((a,d)=>a+d.kcal,0)/full.length;return{tdee:intake-tr.perWeek/7*7700,intake,cover:full.length/days.length,conf:cl(tr.span/35,0,1)*.6}}
 
 // יום שלם: אם חסר חלבון מוסיפים מנת חלבון קטנה, ואם חסרות קלוריות מוסיפים ארוחת ביניים. ok(id) אומר אם הארוחה מותרת לאדם.
-function fit(ms,K,Pr,sugar,ok=()=>true,pickSnack){ms=ms.filter(m=>m.slot!=='x'&&!m.auto);let R=solve(ms,K,Pr,sugar);
+function fit(ms,K,Pr,sugar,ok=()=>true,pickSnack,SHo){ms=ms.filter(m=>m.slot!=='x'&&!m.auto);let R=solve(ms,K,Pr,sugar,SHo);
  if(R.tot.p<Pr-6){const c=['ppud','yogfruit','cottuna','edam','eggs2'].filter(id=>MEALS.some(m=>m.id===id)&&ok(id)&&!ms.some(m=>m.id===id))
    .sort((a,b)=>{const x=nut(MEALS.find(m=>m.id===a).i),y=nut(MEALS.find(m=>m.id===b).i);return y.p/y.k-x.p/x.k})[0];
-  if(c){ms=[...ms,{id:c,slot:'x'}];R=solve(ms,K,Pr,sugar)}}
- for(let n=0;n<3&&K-R.tot.k>Math.max(25,K*.015)&&pickSnack;n++){const id=pickSnack(ms);if(!id)break;ms=[...ms,{id,slot:'s',auto:1}];R=solve(ms,K,Pr,sugar)}
+  if(c){ms=[...ms,{id:c,slot:'x'}];R=solve(ms,K,Pr,sugar,SHo)}}
+ for(let n=0;n<3&&K-R.tot.k>Math.max(25,K*.015)&&pickSnack;n++){const id=pickSnack(ms);if(!id)break;ms=[...ms,{id,slot:'s',auto:1}];R=solve(ms,K,Pr,sugar,SHo)}
  return{ms,...R}}
+// ===== סדר יום: שעות הארוחות לפי קימה, שינה, תרופה ואימון (הכל בדקות מחצות) =====
+const T2M=s=>{const m=/^(\d{1,2}):(\d\d)$/.exec(s||'');return m?+m[1]*60+ +m[2]:null};
+const M2T=x=>{x=((Math.round(x)%1440)+1440)%1440;return Math.floor(x/60)+':'+String(x%60).padStart(2,'0')};
+const q15=x=>Math.round(x/15)*15;
+// o:{wake,bed,levo,sugar,W:[{s,dur,net}]} -> {slots:[{slot,t,post}],wake,bed,coffee,dairy,lastEat}
+function dayPlan(o){const wk=o.wake??390;let bd=o.bed??1350;if(bd<=wk)bd+=1440;
+ let b=wk+(o.levo?60:45),d=q15(o.back!=null?Math.max(Math.min(o.back+120,bd-210),o.back+45):bd-210),postB=0,postL=0,postD=0;const extra=[];
+ const W=(o.W||[]).slice().sort((x,y)=>(x.s??9e9)-(y.s??9e9));
+ // אימון בוקר לפני האוכל: ארוחת הבוקר זזה לאחרי האימון והיא ארוחת ההתאוששות
+ for(const w of W)if(w.s!=null&&w.s<b+90){b=Math.max(b,w.s+w.dur+20);postB=1;w.ok=1}
+ b=q15(b);let l=q15(Math.max((b+d)/2,b+240));if(d<l+240)d=Math.min(l+240,q15(bd-150));
+ for(const w of W){if(w.ok)continue;const needPre=!(o.sugar&&w.net<250);
+  if(w.s==null){extra.push({slot:'post',t:null});if(needPre)extra.push({slot:'pre',t:null});continue}
+  const e=w.s+w.dur;
+  if(w.s>l-45&&w.s<l+90){l=q15(e+20);postL=1}
+  else if(w.s>d-45&&w.s<d+90){if(e+20<=bd-120){d=q15(e+20);postD=1}else{d=q15(w.s-120);extra.push({slot:'post',t:q15(e+15)})}}
+  else if(l>=e&&l<=e+90){postL=1}else if(d>=e&&d<=e+90){postD=1}
+  else if(e>d){extra.push({slot:'post',t:q15(e+15)})}
+  else extra.push({slot:'post',t:q15(e+30)});
+  const last=[b,l,d].filter(x=>x<=w.s-60).pop();
+  if(needPre&&(last==null||w.s-last>180))extra.push({slot:'pre',t:q15(w.s-75)})}
+ const slots=[{slot:'b',t:b,post:postB},{slot:'l',t:l,post:postL},{slot:'d',t:d,post:postD},...extra];
+ // ארוחת ביניים: כשאין ארוחה נפרדת אחרי אימון
+ const sn=o.back!=null&&o.back+15>=l+150&&o.back+15<=d-90?o.back+15:(l+d)/2;if(!extra.some(x=>x.slot==='post'))slots.push({slot:'s',t:q15(sn)});
+ else{const u=extra.find(x=>x.slot==='post'&&x.t==null);if(u)u.t=q15(sn)}
+ for(const x of extra)if(x.slot==='pre'&&x.t==null)x.t=q15((l+d)/2-90);
+ slots.sort((x,y)=>x.t-y.t);
+ return{slots,wake:wk,bed:bd,coffee:o.levo?wk+60:null,dairy:o.levo?wk+240:null,lastEat:bd-180,mid:q15(Math.max((b+l)/2,o.levo?wk+240:0))}}
 const fastSugar=id=>MEALS.find(x=>x.id===id).i.some(([k])=>FOODS[k].t.includes('gi'));
-return{fastSugar,fit,nut,total,solve,grp,gi,stepOf,roundAmt,glCap,bmr,baseBurn,burn,calib,wMin,trend,measured,PACE,MAIN,SHARE}})();
+return{fastSugar,fit,nut,total,solve,grp,gi,stepOf,roundAmt,glCap,bmr,baseBurn,burn,calib,wMin,trend,measured,PACE,MAIN,SHARE,SHARE_Q,dayPlan,T2M,M2T}})();
 if(typeof module!=='undefined')module.exports=ENG;

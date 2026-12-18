@@ -20,6 +20,7 @@ const FOODS={
  pyog:{n:'יוגורט חלבון',v:[60,10,4,.2,0,4,50,.1],q:'יוגורט חלבון',t:['dairy']},
  milk:{n:'חלב 1%',v:[42,3.4,4.9,1,0,4.9,44,.6],q:'חלב 1%',t:['dairy']},
  bulgar:{n:'גבינה בולגרית 5%',v:[100,14,1,5,0,1,1100,3.3],q:'גבינה בולגרית',t:['dairy','tyramine']},
+gouda:{n:'גבינה צהובה 9%',v:[215,30,1,9,0,1,700,5.5],q:'גבינה צהובה 9% פרוסה',t:['dairy','tyramine']},
  feta:{n:'גבינת פטה',v:[260,14,4,21,0,4,1116,14.9],q:'גבינת פטה',t:['dairy','tyramine']},
  ppud:{n:'מעדן חלבון',v:[80,10,7,1.5,0,6,60,1],q:'מעדן חלבון',u:125,uName:'גביע',t:['dairy']},
  tofu:{n:'טופו',v:[120,13,2,7,1,.6,10,1],q:'טופו',t:['soy','vegan']},
@@ -91,14 +92,14 @@ const MEALS=[
  {id:'eggav',n:'ביצים קשות, אבוקדו, לחם מלא וירקות',e:'🥑',s:['b'],i:[['egg',116],['avocado',50],['bread',60],['tomato',100],['cucumber',100]]},
  {id:'omveg',n:'חביתת ירק עם לחם מלא וסלט',e:'🍳',s:['b','d'],i:[['egg',174],['zucchini',80],['onion',30],['oil',5],['bread',60],['tomato',100],['cucumber',100]]},
  {id:'smooth',n:'שייק חלבון: חלב, יוגורט חלבון, בננה ושיבולת',e:'🥤',s:['b','post'],i:[['milk',250],['pyog',150],['banana',120],['oats',30]]},
- {id:'chickrice',n:'חזה עוף בגריל, אורז וסלט',e:'🍗',s:['l','post'],i:[['chicken',170],['rice',70],['cucumber',100],['tomato',100],['oil',10]]},
+ {id:'chickrice',n:'חזה עוף בגריל, אורז וסלט',e:'🍗',s:['l','post','d'],i:[['chicken',170],['rice',70],['cucumber',100],['tomato',100],['oil',10]]},
  {id:'salmon',n:'סלמון בתנור, בטטה וברוקולי',e:'🐟',s:['l','d'],i:[['salmon',150],['sweetp',200],['broccoli',150],['lemon',20]]},
- {id:'kofta',n:'קציצות בקר ברוטב עגבניות ובורגול',e:'🍝',s:['l'],i:[['beef',150],['crushed',150],['onion',40],['bulgur',60],['zucchini',100]]},
+ {id:'kofta',n:'קציצות בקר ברוטב עגבניות עם אורז',e:'🍝',s:['l','d'],i:[['beef',150],['crushed',150],['onion',40],['rice',60],['zucchini',100]]},
  {id:'majadra',n:'מג׳דרה עדשים עם יוגורט וסלט',e:'🍛',s:['l'],i:[['lentil',60],['rice',40],['onion',60],['oil',8],['pyog',150],['cucumber',100],['tomato',100]]},
  {id:'tofu',n:'טופו מוקפץ עם ירקות ואורז',e:'🥢',s:['l','d'],i:[['tofu',200],['rice',60],['broccoli',100],['pepper',80],['carrot',60],['oil',8]]},
  {id:'tunasal',n:'סלט טונה עם קינואה וביצה',e:'🥙',s:['l','d'],i:[['tuna',120],['quinoa',50],['egg',58],['cucumber',100],['tomato',100],['lettuce',50],['oil',8]]},
- {id:'pargit',n:'פרגיות בגריל, תפוחי אדמה ושעועית ירוקה',e:'🍖',s:['l'],i:[['pargit',170],['potato',220],['gbeans',150],['oil',5]]},
- {id:'bolo',n:'פסטה מלאה בולונז רזה',e:'🍝',s:['l'],i:[['pasta',80],['beef',120],['crushed',150],['onion',40],['carrot',40]]},
+ {id:'pargit',n:'פרגיות בגריל, תפוחי אדמה ושעועית ירוקה',e:'🍖',s:['l','d'],i:[['pargit',170],['potato',220],['gbeans',150],['oil',5]]},
+ {id:'bolo',n:'פסטה מלאה בולונז רזה',e:'🍝',s:['l','d'],i:[['pasta',80],['beef',120],['crushed',150],['onion',40],['carrot',40]]},
  {id:'fish',n:'אמנון בתנור, כוסמת וסלט',e:'🐠',s:['l','d'],i:[['tilapia',200],['buckwheat',60],['cucumber',100],['tomato',100],['tahini',10]]},
  {id:'denis',n:'דניס בגריל, קינואה וירקות צלויים',e:'🐟',s:['l'],i:[['denis',200],['quinoa',50],['zucchini',120],['pepper',80],['oil',5]]},
  {id:'hummus',n:'קערת חומוס, ביצה, פיתה מלאה וסלט',e:'🧆',s:['l'],i:[['chickpea',150],['tahini',20],['egg',116],['pita',75],['tomato',100],['cucumber',100]]},
@@ -120,6 +121,22 @@ const MEALS=[
  {id:'pre1',n:'בננה ופריכיות עם דבש',e:'🍌',s:['pre'],i:[['banana',120],['ricecake',18],['honey',10]]},
  {id:'pre2',n:'פרוסה עם חמאת בוטנים ובננה',e:'🥜',s:['pre'],i:[['bread',30],['pbutter',12],['banana',100]]},
  {id:'pre3',n:'תמרים ויוגורט חלבון',e:'🌴',s:['pre'],i:[['dates',48],['pyog',150]]},
+ {id:'chickpasta',n:'חזה עוף במחבת, פסטה וסלט',e:'🍝',s:['l','d'],i:[['chicken',150],['pasta',60],['tomato',100],['cucumber',100],['oil',5]]},
+ {id:'pastatuna',n:'פסטה עם טונה ורוטב עגבניות',e:'🍝',s:['l','d'],i:[['pasta',70],['tuna',120],['crushed',150],['onion',30],['oil',5]]},
+ {id:'ricebeef',n:'בשר טחון עם אורז וסלט',e:'🍚',s:['l','d'],i:[['beef',130],['rice',60],['onion',40],['tomato',100],['cucumber',100]]},
+ {id:'sandtuna',n:'סנדוויץ׳ טונה וביצה עם ירקות',e:'🥪',s:['l','d'],i:[['bread',60],['tuna',100],['egg',58],['tomato',100],['cucumber',100]]},
+ {id:'sandturk',n:'סנדוויץ׳ פסטרמה וגבינה לבנה עם ירקות',e:'🥪',s:['l'],i:[['bread',60],['turkey',80],['white',40],['tomato',100],['cucumber',100],['lettuce',30]]},
+ {id:'chicksal',n:'סלט עם חזה עוף ולחם מלא',e:'🥗',s:['l','d'],i:[['chicken',150],['lettuce',60],['tomato',120],['cucumber',120],['oil',8],['bread',60]]},
+ {id:'toastch',n:'טוסט גבינה צהובה עם סלט',e:'🧀',s:['b','d'],i:[['bread',60],['gouda',50],['tomato',100],['cucumber',100]]},
+ {id:'eggtoast',n:'ביצי עין, לחם מלא וירקות',e:'🍳',s:['b','d'],i:[['egg',116],['bread',60],['tomato',100],['cucumber',100],['oil',5]]},
+ {id:'tunatoast',n:'לחם מלא עם טונה וירקות',e:'🐟',s:['b'],i:[['bread',60],['tuna',100],['tomato',100],['cucumber',100],['oil',5]]},
+ {id:'yogapple',n:'יוגורט חלבון ותפוח',e:'🍎',s:['s'],i:[['pyog',200],['apple',90]]},
+ {id:'buychick',n:'סלט קנוי עם חזה עוף',e:'🥗',s:['l'],i:[['chicken',130],['lettuce',80],['tomato',120],['cucumber',120],['pepper',50],['oil',10],['bread',30]]},
+ {id:'buytuna',n:'סלט קנוי עם טונה וביצה',e:'🥗',s:['l'],i:[['tuna',110],['egg',58],['lettuce',80],['tomato',120],['cucumber',120],['oil',10],['bread',30]]},
+ {id:'buyegg',n:'סלט קנוי עם ביצים וגבינה בולגרית',e:'🥗',s:['l'],i:[['egg',116],['bulgar',50],['lettuce',80],['tomato',120],['cucumber',120],['oil',10],['bread',30]]},
+ {id:'buysand',n:'כריך מלחם מלא עם חזה עוף או טונה וירקות',e:'🥪',s:['l'],i:[['bread',75],['chicken',100],['lettuce',40],['tomato',80],['cucumber',80],['tahini',10]]},
+ {id:'buygrill',n:'מנת עוף בגריל עם סלט וחצי מנת אורז',e:'🍗',s:['l'],i:[['chicken',150],['rice',45],['tomato',120],['cucumber',120],['lettuce',50],['oil',10]]},
+ {id:'eggsgo',n:'2 ביצים קשות מוכנות מראש, לחם מלא ומלפפון',e:'🥚',s:['b'],i:[['egg',116],['bread',45],['cucumber',100]]},
  {id:'post3',n:'יוגורט חלבון, פירות יער ושקדים',e:'🫐',s:['post','s'],i:[['pyog',250],['berries',100],['almond',15]]},
  {id:'post4',n:'טונה, לחם מלא וירקות',e:'🐟',s:['post'],i:[['tuna',120],['bread',60],['tomato',100],['cucumber',100],['oil',5]]},
  {id:'post5',n:'חביתה בטורטייה מלאה עם ירקות',e:'🌯',s:['post'],i:[['egg',116],['tortilla',60],['tomato',80],['lettuce',40],['oil',5]]},
@@ -208,3 +225,15 @@ const MEDS=[
 ];
 
 const ALLERGY={dairy:'חלב / לקטוז',gluten:'גלוטן',nuts:'אגוזים',peanuts:'בוטנים',egg:'ביצים',fish:'דגים',soy:'סויה',sesame:'שומשום'};
+
+// מנות שדורשות מצרכים או הכנה פחות יומיומיים: לא נכנסות במצב "אוכל פשוט של בית"
+const SPECIAL=new Set(['oat','smooth','majadra','tofu','tunasal','fish','denis','salmon','lentsoup','edam','hummus']);
+// מנות שאפשר לקחת בקופסה לעבודה (קר או בחימום במיקרוגל)
+const BOX=new Set(['chickrice','kofta','pargit','bolo','wrap','chickpasta','pastatuna','ricebeef','sandtuna','sandturk','chicksal','tunasal','majadra','hummus','tofu']);
+// מנות מבושלות: מה שנשאר מארוחת הערב הופך לצהריים של מחר
+const COOKED=new Set(['chickrice','kofta','pargit','bolo','chickpasta','pastatuna','ricebeef','majadra','tofu']);
+// זמן הכנה בדקות
+const PREP={eggsgo:2,shak:15,omelet:10,toast:10,eggav:5,omveg:10,chickrice:25,kofta:35,pargit:35,bolo:30,greek:10,wrap:15,israeli:5,cottuna:5,chickpasta:20,pastatuna:15,ricebeef:25,sandtuna:5,sandturk:5,chicksal:15,toastch:5,eggtoast:5,tunatoast:5,yogbowl:3,post2:3,post3:3,post4:5,post5:10};
+// ארוחות שקונים מוכנות בעבודה: הכמויות הן הערכה, והן לא נכנסות לרשימת הקניות
+const BUY=new Set(['buychick','buytuna','buyegg','buysand','buygrill']);
+const BUYTIP='איך לבחור: חלבון בגודל כף יד (עוף, טונה או ביצים), הרבה ירקות, רוטב בצד (כף שמן זית או טחינה), ופחמימה אחת קטנה. בלי קרוטונים, בלי רוטב מתוק, ובלי שתייה ממותקת.';
