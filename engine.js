@@ -1,0 +1,102 @@
+'use strict';
+// מנוע החישוב. אין כאן מסך ואין שמירה: רק מספרים, כדי שאפשר לבדוק אותו לבד (ראה tests/engine.test.js).
+// נשען על FOODS, MEALS, WORKOUTS, GI, STEP מתוך data.js.
+const ENG=(()=>{
+const cl=(x,a,b)=>Math.min(b,Math.max(a,x));
+// קבוצות: C = מקורות פחמימה, P = מקורות חלבון (30% ומעלה מהקלוריות), O = ירקות, פירות ושומנים
+const CARB=new Set(['oats','rice','quinoa','bulgur','buckwheat','pasta','bread','pita','tortilla','ricecake','sweetp','potato','lentil','chickpea','banana','dates','honey']);
+const grp=k=>{const v=FOODS[k].v;return CARB.has(k)?'C':v[1]*4/Math.max(v[0],1)>=.3?'P':'O'};
+const gi=k=>GI[k]??35;
+
+// ערכים תזונתיים של רשימת [מזון, גרם]. gl = עומס גליקמי: פחמימה זמינה (בלי סיבים) כפול GI
+function nut(a){const t={k:0,p:0,c:0,f:0,fib:0,sug:0,na:0,sat:0,gl:0};
+ for(const[id,g]of a){const v=FOODS[id].v,x=g/100;t.k+=v[0]*x;t.p+=v[1]*x;t.c+=v[2]*x;t.f+=v[3]*x;t.fib+=v[4]*x;t.sug+=v[5]*x;t.na+=v[6]*x;t.sat+=v[7]*x;t.gl+=Math.max(0,v[2]-v[4])*x*gi(id)/100}
+ return t}
+const add=(a,b)=>{for(const k in b)a[k]=(a[k]||0)+b[k];return a};
+const total=meals=>meals.reduce((a,m)=>add(a,nut(m)),{k:0,p:0,c:0,f:0,fib:0,sug:0,na:0,sat:0,gl:0});
+
+// עיגול לכמות שאפשר באמת למדוד: יחידות שלמות (או חצאים), ו-5 גרם בכל השאר
+function stepOf(k){const f=FOODS[k];return f.u?(STEP[k]||1)*f.u:5}
+function roundAmt(k,g){const st=stepOf(k);return Math.max(st,Math.round(g/st)*st)}
+
+// חלק הקלוריות של כל ארוחה ביום
+const SHARE={b:.27,l:.35,s:.12,d:.26,pre:.08,post:.15,x:.09};
+const MAIN=new Set(['b','l','d']);
+const glCap=(slot,sugar)=>sugar?(MAIN.has(slot)?20:12):1e9;// עומס גליקמי לארוחה: עד 10 נמוך, 11-19 בינוני, 20 ומעלה גבוה
+
+// בונה כמויות ליום שלם: פוגע ביעד הקלוריות והחלבון, ושומר על תקרת עומס גליקמי לארוחה כשצריך.
+// ms: [{id, slot}], K: קלוריות, Pr: חלבון. מחזיר {meals: [[[מזון, גרם]...]...], tot, caps}
+function solve(ms,K,Pr,sugar){
+ const sh=ms.reduce((a,m)=>a+(SHARE[m.slot]||.1),0);
+ const M=ms.map(m=>{const T=MEALS.find(x=>x.id===m.id),base=nut(T.i),cap=glCap(m.slot,sugar);
+  const s=cl((SHARE[m.slot]||.1)/sh*K/base.k,.5,2.2);
+  const gC=nut(T.i.filter(([k])=>grp(k)==='C')).gl,gR=base.gl-gC;let c=s;
+  if(gC>0&&gR*s+gC*c>cap)c=Math.max(.15*s,(cap-gR*s)/gC);// מקטינים רק את הפחמימה, לא את כל הארוחה
+  return{T,s,c,cap}});
+ // מכפיל אחד למקורות החלבון ואחד לשאר: שתי משוואות (קלוריות, חלבון), שני נעלמים
+ const agg=g=>M.reduce((a,x)=>{const n=nut(x.T.i.filter(([k])=>grp(k)===g)),f=g==='C'?x.c:x.s;a.k+=n.k*f;a.p+=n.p*f;return a},{k:0,p:0});
+ const C=agg('C'),Pg=agg('P'),O=agg('O');let aP=1,aO=1;
+ const det=Pg.k*O.p-O.k*Pg.p;
+ if(Math.abs(det)>1e-6){aP=((K-C.k)*O.p-O.k*(Pr-C.p))/det;aO=(Pg.k*(Pr-C.p)-(K-C.k)*Pg.p)/det}
+ aP=cl(aP,.7,2);aO=O.k?cl((K-C.k-Pg.k*aP)/O.k,.6,2):1;if(Pg.k)aP=cl((K-C.k-O.k*aO)/Pg.k,.7,2);
+ const raw=M.map(x=>x.T.i.map(([k,g])=>[k,g*(grp(k)==='C'?x.c:grp(k)==='P'?x.s*aP:x.s*aO)]));
+ const meals=raw.map(a=>a.map(([k,g])=>[k,roundAmt(k,g)]));
+ // תיקון עומס גליקמי אחרי העיגול: מורידים צעד מהרכיב שתורם הכי הרבה, עד שהארוחה מתחת לתקרה
+ if(sugar)meals.forEach((a,i)=>{for(let n=0;n<40&&nut(a).gl>M[i].cap;n++){let b=-1,bg=0;a.forEach(([k,g],j)=>{const st=stepOf(k),x=nut([[k,g]]).gl;if(g>st&&x>bg){bg=x;b=j}});if(b<0)break;a[b][1]-=stepOf(a[b][0])}});
+ // כיוונון עדין: מזיזים בכל פעם רכיב אחד בצעד אחד (או ארבעה), כל עוד זה מקרב ליעד הקלוריות והחלבון
+ const cost=t=>((K-t.k)/12)**2+((Pr-t.p)/2.5)**2;let tot=total(meals),best=cost(tot);
+ for(let it=0;it<400;it++){let mv=null;
+  for(let i=0;i<meals.length;i++)for(let j=0;j<meals[i].length;j++){const[k,g]=meals[i][j],st=stepOf(k),v=FOODS[k].v,r0=raw[i][j][1];
+   for(const d of[st,-st,4*st,-4*st]){const ng=g+d;if(ng<st||ng>Math.max(r0*2.2,r0+2*st)||ng<Math.min(r0*.45,r0-2*st))continue;
+    if(v[0]>500&&ng>Math.max(r0*1.6,r0+10))continue;// שמן, טחינה ואגוזים: ממלאים איתם רק במידה
+    if(d>0&&sugar&&gi(k)*Math.max(0,v[2]-v[4])>0){const a2=meals[i].map((x,jj)=>jj===j?[k,ng]:x);if(nut(a2).gl>M[i].cap)continue}
+    const x=d/100,c=cost({k:tot.k+v[0]*x,p:tot.p+v[1]*x});if(c<best-1e-9&&(!mv||c<mv.c))mv={i,j,ng,c}}}
+  if(!mv)break;meals[mv.i][mv.j][1]=mv.ng;tot=total(meals);best=mv.c}
+ return{meals,tot,caps:M.map(x=>x.cap)}}
+
+// ===== אנרגיה =====
+// שריפה במנוחה. עם אחוז שומן: Katch-McArdle (לפי מסת גוף רזה). בלי: Mifflin-St Jeor.
+function bmr(p){const w=+p.w,h=+p.h,a=+p.age;if(!w||!h||!a)return 0;
+ if(+p.fat>0)return 370+21.6*w*(1-p.fat/100);return 10*w+6.25*h-5*a+(p.sex==='m'?5:-161)}
+// שריפה יומית בלי אימונים. עם מספר צעדים: מנוחה + עיכול ותנועה קלה (15%) + עלות ההליכה (0.5 קק"ל לק"ג לק"מ, 0.7 מ׳ לצעד)
+function baseBurn(p){const B=bmr(p);if(!B)return 0;return +p.steps>0?B*1.15+.00035*(+p.w)*(+p.steps):B*(+p.act||1.3)}
+const PACE={run:[7.5,6.3,5.3],walk:[13,11,9.5],hike:[16,14,12],bike:[3.6,2.7,2.1]};// דקות לק"מ לפי עוצמה
+const PERKM={run:.95,walk:.5,hike:.7};// קק"ל לק"ג לק"מ, מעבר למנוחה
+const wMin=w=>+w.min||(w.km&&PACE[w.type]?Math.round(w.km*PACE[w.type][+w.int||0]):0);
+// כיול אישי: כמה שרפת בפועל לפי השעון, לכל סוג אימון
+function calib(workouts){const c={};for(const w of workouts){if(!(+w.kcal>0))continue;const x=c[w.type]=c[w.type]||{kcal:0,km:0,min:0,kmK:0};
+  x.kcal+=+w.kcal;x.min+=wMin(w);if(+w.km>0){x.km+=+w.km;x.kmK+=+w.kcal}}
+ for(const t in c){const x=c[t];x.perKm=x.km>0?x.kmK/x.km:0;x.perMin=x.min>0?x.kcal/x.min:0}return c}
+// שריפה באימון. net = מעבר למנוחה (זה מה שמוסיפים ליעד). סדר עדיפות: שעון, כיול אישי, מרחק, MET.
+function burn(w,kg,cal){const W=WORKOUTS[w.type];if(!W)return{gross:0,net:0,min:0,src:''};const m=wMin(w),rest=3.5*kg/200*m;let net,src;
+ const c=cal&&cal[w.type];
+ if(+w.kcal>0){net=+w.kcal;src='watch'}
+ else if(c&&+w.km>0&&c.perKm){net=c.perKm*w.km;src='calib'}
+ else if(c&&!(+w.km>0)&&c.perMin){net=c.perMin*m;src='calib'}
+ else if(+w.km>0&&PERKM[w.type]){net=PERKM[w.type]*kg*w.km;src='dist'}
+ else{net=(W[2+(+w.int||0)]-1)*rest;src='met'}
+ return{net:Math.round(net),gross:Math.round(+w.total||net+rest),min:m,src}}
+
+// ===== מגמת משקל ושריפה אמיתית =====
+// קו מגמה (רגרסיה ליניארית) על השקילות האחרונות: מסנן תנודות של מים ומלח
+function trend(W,now,days=28){const t1=new Date(now+'T12:00').getTime(),pts=W.map(x=>({x:(new Date(x.date+'T12:00').getTime()-t1)/864e5,y:+x.kg})).filter(p=>p.x<=0&&p.x>=-days&&p.y>0);
+ if(pts.length<3)return null;const span=Math.max(...pts.map(p=>p.x))-Math.min(...pts.map(p=>p.x));if(span<10)return null;
+ const n=pts.length,mx=pts.reduce((a,p)=>a+p.x,0)/n,my=pts.reduce((a,p)=>a+p.y,0)/n;
+ const sxx=pts.reduce((a,p)=>a+(p.x-mx)**2,0),sxy=pts.reduce((a,p)=>a+(p.x-mx)*(p.y-my),0);const slope=sxy/sxx;
+ return{perWeek:slope*7,now:my-slope*mx,n,span}}
+// שריפה אמיתית = מה שנאכל פחות השינוי במאגרי הגוף (7,700 קק"ל לק"ג). דורש יומן מלא ברוב הימים.
+// days: [{kcal שנאכל, target}] לכל יום בחלון. מחזיר null כשאין מספיק נתונים.
+function measured(tr,days){if(!tr||tr.span<14)return null;const full=days.filter(d=>d.kcal>=.75*d.target);
+ if(days.length<14||full.length/days.length<.7)return null;
+ const intake=full.reduce((a,d)=>a+d.kcal,0)/full.length;return{tdee:intake-tr.perWeek/7*7700,intake,cover:full.length/days.length,conf:cl(tr.span/35,0,1)*.6}}
+
+// יום שלם: אם חסר חלבון מוסיפים מנת חלבון קטנה, ואם חסרות קלוריות מוסיפים ארוחת ביניים. ok(id) אומר אם הארוחה מותרת לאדם.
+function fit(ms,K,Pr,sugar,ok=()=>true,pickSnack){ms=ms.filter(m=>m.slot!=='x'&&!m.auto);let R=solve(ms,K,Pr,sugar);
+ if(R.tot.p<Pr-6){const c=['ppud','yogfruit','cottuna','edam','eggs2'].filter(id=>MEALS.some(m=>m.id===id)&&ok(id)&&!ms.some(m=>m.id===id))
+   .sort((a,b)=>{const x=nut(MEALS.find(m=>m.id===a).i),y=nut(MEALS.find(m=>m.id===b).i);return y.p/y.k-x.p/x.k})[0];
+  if(c){ms=[...ms,{id:c,slot:'x'}];R=solve(ms,K,Pr,sugar)}}
+ for(let n=0;n<3&&K-R.tot.k>Math.max(25,K*.015)&&pickSnack;n++){const id=pickSnack(ms);if(!id)break;ms=[...ms,{id,slot:'s',auto:1}];R=solve(ms,K,Pr,sugar)}
+ return{ms,...R}}
+const fastSugar=id=>MEALS.find(x=>x.id===id).i.some(([k])=>FOODS[k].t.includes('gi'));
+return{fastSugar,fit,nut,total,solve,grp,gi,stepOf,roundAmt,glCap,bmr,baseBurn,burn,calib,wMin,trend,measured,PACE,MAIN,SHARE}})();
+if(typeof module!=='undefined')module.exports=ENG;
