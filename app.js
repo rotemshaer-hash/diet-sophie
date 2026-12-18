@@ -180,7 +180,7 @@ const cleanKey=v=>(v||'').replace(/[\s"'`\u200e\u200f\u202a-\u202e\u2066-\u2069\
 const isGem=k=>!!k&&!k.startsWith('sk-ant-');
 try{const o=cleanKey(localStorage.getItem('sc2-ai'));if(isGem(o)){localStorage.setItem('diet-gem',o);localStorage.removeItem('sc2-ai')}}catch(e){}
 const KEY=()=>{try{return cleanKey(localStorage.getItem('sc2-ai'))||cleanKey(localStorage.getItem('diet-gem'))}catch(e){return''}};
-function setKey(v){const k=cleanKey(v);if(isGem(k)){localStorage.setItem('diet-gem',k);if(isGem(cleanKey(localStorage.getItem('sc2-ai'))))localStorage.removeItem('sc2-ai')}else{localStorage.removeItem('diet-gem');if(k)localStorage.setItem('sc2-ai',k);else localStorage.removeItem('sc2-ai')}GEMM=null;const el=$('kIn');if(el)el.value=k;const m=$('kMsg');if(m)m.innerHTML=keyMsg(k);toast(k?'המפתח נשמר':'המפתח נמחק')}
+function setKey(v){const k=cleanKey(v);if(isGem(k)){localStorage.setItem('diet-gem',k);if(isGem(cleanKey(localStorage.getItem('sc2-ai'))))localStorage.removeItem('sc2-ai')}else{localStorage.removeItem('diet-gem');if(k)localStorage.setItem('sc2-ai',k);else localStorage.removeItem('sc2-ai')}GEMM=null;const el=$('kIn');if(el)el.value=k;const m=$('kMsg');if(m)m.innerHTML=keyMsg(k);savedMark();toast(k?'המפתח נשמר':'המפתח נמחק')}
 const keyMsg=k=>!k?'':isGem(k)?(k.length<30?`⚠️ המפתח קצר מדי (${k.length} תווים). כנראה הועתק רק חלק ממנו.`:`✓ נשמר כמפתח Gemini של Google (${k.length} תווים, מתחיל ב-${k.slice(0,4)}… ומסתיים ב-…${k.slice(-4)}). הצילומים ינותחו על ידי Gemini.`):!k.startsWith('sk-ant-')?'⚠️ לא זיהיתי את המפתח. מפתח Claude מתחיל ב-sk-ant-, ומפתח Gemini מתחיל ב-AIza.':k.length<80?`⚠️ המפתח קצר מדי (${k.length} תווים במקום כ-100). כנראה הועתק רק חלק ממנו.`:`✓ המפתח נראה תקין (${k.length} תווים, מסתיים ב-…${k.slice(-4)}).`;
 let SDK=null;
 // Gemini: למי שיש מפתח של Google. בוחרים את דגם ה-flash העדכני מתוך הרשימה שהמפתח רואה
@@ -581,7 +581,7 @@ function vProfile(){const p=P(),T=targets();const chips=(arr,opts,field)=>Object
  h+=`<div class="card"><h2>🩺 בריאות ${MD}</h2><h3>אבחנות</h3><div>${chips(p.diag||[],Object.fromEntries(Object.entries(DIAG).map(([k,d])=>[k,d.n])),'diag')}</div>
  <h3>תרופות ותוספים</h3>${tagList('meds','שם התרופה + מינון')}
  ${medHits().length?`<p class="tiny">זוהו: ${medHits().map(m=>esc(m.n)).join(', ')}</p>`:''}</div>`;
- h+=`<div class="card"><h2>⚙️ הגדרות</h2><label class="f"><span>מפתח AI לצילום צלחת, בדיקות ותוויות: מפתח Claude (מתחיל ב-sk-ant-) או מפתח Gemini (מתחיל ב-AIza). נשמר רק בטלפון.</span><input class="in" type="password" id="kIn" value="${esc(KEY())}" placeholder="sk-ant-…" onchange="setKey(this.value)"></label><p class="tiny" id="kMsg">${keyMsg(KEY())}</p>
+ h+=`<div class="card"><h2>⚙️ הגדרות</h2><label class="f"><span>מפתח AI לצילום צלחת, בדיקות ותוויות: מפתח Claude (מתחיל ב-sk-ant-) או מפתח Gemini (מתחיל ב-AIza). נשמר רק בטלפון.</span><input class="in" type="password" id="kIn" value="${esc(KEY())}" placeholder="sk-ant-…" onchange="setKey(this.value)" onpaste="setTimeout(()=>setKey(this.value),50)" autocomplete="off"></label><p class="tiny" id="kMsg">${keyMsg(KEY())}</p>
  <div class="grid2"><button class="btn" onclick="exportData()">💾 גיבוי לקובץ</button><button class="btn" onclick="$('impFile').click()">📂 טעינת קובץ</button></div>
  <button class="btn full" style="margin-top:10px" onclick="peopleSheet()">👥 החלפת אדם / הוספה</button></div>`;
  $('view').innerHTML=h}
