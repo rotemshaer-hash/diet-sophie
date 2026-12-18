@@ -173,7 +173,11 @@ const cookedTxt=(k,g)=>COOK[k]&&!FOODS[k].u?` (≈${r5(g*COOK[k])} ג׳ מבוש
 const glTxt=(gl,main)=>gl<=(main?10:6)?'נמוך':gl<(main?20:12)?'בינוני':'גבוה';
 
 // ===== Claude (אותו מפתח של סל הקניות החכם) =====
-const KEY=()=>{try{return localStorage.getItem('sc2-ai')||''}catch(e){return''}};
+// מנקים רווחים, מרכאות ותווים נסתרים שנדבקים בהעתקה
+const cleanKey=v=>(v||'').replace(/[\s"'`\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g,'');
+const KEY=()=>{try{return cleanKey(localStorage.getItem('sc2-ai'))}catch(e){return''}};
+function setKey(v){const k=cleanKey(v);localStorage.setItem('sc2-ai',k);const el=$('kIn');if(el)el.value=k;const m=$('kMsg');if(m)m.innerHTML=keyMsg(k);toast(k?'המפתח נשמר':'המפתח נמחק')}
+const keyMsg=k=>!k?'':!k.startsWith('sk-ant-')?'⚠️ זה לא נראה כמו מפתח Claude. מפתח תקין מתחיל ב-sk-ant- ואורכו כ-100 תווים.':k.length<80?`⚠️ המפתח קצר מדי (${k.length} תווים במקום כ-100). כנראה הועתק רק חלק ממנו.`:`✓ המפתח נראה תקין (${k.length} תווים, מסתיים ב-…${k.slice(-4)}).`;
 let SDK=null;
 async function claude(content,schema,system){const k=KEY();if(!k)throw new Error('צריך מפתח Claude. אפשר להכניס אותו בלשונית "אני", או בסל הקניות החכם: זה אותו מפתח.');
  SDK=SDK||(await import('https://esm.sh/@anthropic-ai/sdk')).default;
@@ -181,7 +185,7 @@ async function claude(content,schema,system){const k=KEY();if(!k)throw new Error
  const req={model:'claude-opus-5-5',max_tokens:8000,betas:['server-side-fallback-2026-07-01'],fallbacks:'default',
   output_config:{effort:'low',format:{type:'json_schema',schema}},system,messages:[{role:'user',content}]};
  let res;try{res=await client.beta.messages.create(req)}catch(e){
-  if(e instanceof SDK.AuthenticationError)throw new Error('המפתח לא תקין.');
+  if(e instanceof SDK.AuthenticationError)throw new Error(!k.startsWith('sk-ant-')?'המפתח שהודבק אינו מפתח Claude. מפתח תקין מתחיל ב-sk-ant-. אפשר לתקן במסך "אני".':k.length<80?'המפתח הועתק רק בחלקו. צריך להעתיק אותו שוב במלואו ולהדביק במסך "אני".':'Anthropic דחתה את המפתח: הוא נמחק, בוטל, או שייך לחשבון אחר. צריך ליצור מפתח חדש ב-console.anthropic.com ולהדביק במסך "אני".');
   if(e instanceof SDK.RateLimitError)throw new Error('יותר מדי בקשות. נסה שוב בעוד דקה.');
   if(e instanceof SDK.APIConnectionError)throw new Error('אין חיבור לאינטרנט.');
   if(e instanceof SDK.APIError)throw new Error('שגיאה מ-Claude: '+(e.message||'').slice(0,120));throw e}
@@ -555,7 +559,7 @@ function vProfile(){const p=P(),T=targets();const chips=(arr,opts,field)=>Object
  h+=`<div class="card"><h2>🩺 בריאות ${MD}</h2><h3>אבחנות</h3><div>${chips(p.diag||[],Object.fromEntries(Object.entries(DIAG).map(([k,d])=>[k,d.n])),'diag')}</div>
  <h3>תרופות ותוספים</h3>${tagList('meds','שם התרופה + מינון')}
  ${medHits().length?`<p class="tiny">זוהו: ${medHits().map(m=>esc(m.n)).join(', ')}</p>`:''}</div>`;
- h+=`<div class="card"><h2>⚙️ הגדרות</h2><label class="f"><span>מפתח Claude (לצילום צלחת, בדיקות ותוויות). זה אותו מפתח של סל הקניות החכם, ונשמר רק בטלפון.</span><input class="in" type="password" id="kIn" value="${esc(KEY())}" placeholder="sk-ant-…" onchange="localStorage.setItem('sc2-ai',this.value.trim());toast('המפתח נשמר')"></label>
+ h+=`<div class="card"><h2>⚙️ הגדרות</h2><label class="f"><span>מפתח Claude (לצילום צלחת, בדיקות ותוויות). זה אותו מפתח של סל הקניות החכם, ונשמר רק בטלפון.</span><input class="in" type="password" id="kIn" value="${esc(KEY())}" placeholder="sk-ant-…" onchange="setKey(this.value)"></label><p class="tiny" id="kMsg">${keyMsg(KEY())}</p>
  <div class="grid2"><button class="btn" onclick="exportData()">💾 גיבוי לקובץ</button><button class="btn" onclick="$('impFile').click()">📂 טעינת קובץ</button></div>
  <button class="btn full" style="margin-top:10px" onclick="peopleSheet()">👥 החלפת אדם / הוספה</button></div>`;
  $('view').innerHTML=h}
