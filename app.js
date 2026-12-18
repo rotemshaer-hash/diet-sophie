@@ -76,6 +76,10 @@ function excl(){const p=P(),s=new Set(p.allergy||[]);
  (p.diag||[]).forEach(k=>(DIAG[k]?.excl||[]).forEach(x=>s.add(x)));medHits().forEach(m=>(m.excl||[]).forEach(x=>s.add(x)));
  if(s.has('gluten'))s.add('oats');return s}
 const disliked=name=>(P().dislikes||[]).some(w=>w&&name.includes(w));
+// המוצרים הקבועים בבית: כמה מהקלוריות של הארוחה מגיעות מהם (עד 30 נקודות)
+function stapleBonus(m){const S=P().staples||[];if(!S.length)return 0;let a=0,t=0;m.i.forEach(([k,g])=>{const e=FOODS[k].v[0]*g/100;t+=e;if(S.includes(k))a+=e});return t?a/t*30:0}
+function togStaple(k){const p=P(),a=p.staples=p.staples||[];const i=a.indexOf(k);i<0?a.push(k):a.splice(i,1);save();const b=document.querySelector(`[data-st="${k}"]`);if(b)b.setAttribute('aria-pressed',i<0);const n=$('stN');if(n)n.textContent=a.length;STD=1}
+let STD=0;function stapleApply(){STD=0;rebuildFrom();save();render();toast('התפריט נבנה מחדש לפי המוצרים שלך')}
 const liked=name=>(P().likes||[]).some(w=>w&&w!=='הכל'&&name.includes(w));
 function foodOK(k){const f=FOODS[k];if(!f)return false;const E=excl();return!f.t.some(t=>E.has(t))&&!disliked(f.n)}
 
@@ -148,7 +152,7 @@ function pickMeal(slot,avoid,d){let all=MEALS.filter(m=>m.s.includes(slot)&&meal
  // לבותירוקסין: ארוחת הבוקר בלי מוצרי חלב וסויה, כי סידן וסויה מפריעים לספיגת התרופה
  if(slot==='b'&&levo()){const free=m=>!m.i.some(([k])=>FOODS[k].t.some(t=>t==='dairy'||t==='soy'));const nb=pool.filter(free);pool=nb.length?nb:all.filter(free)}
  if(!pool.length)pool=all;if(!pool.length)pool=MEALS.filter(m=>m.s.includes(slot)&&mealOK(m));if(!pool.length)return null;
- const cook=slot==='d'&&d&&P().left!==false&&boxDay(addDays(d,1));const w=pool.map(m=>Math.exp(mealScore(m)/12)*(cook&&COOKED.has(m.id)?4:1));let x=rnd()*w.reduce((a,b)=>a+b,0);for(let i=0;i<pool.length;i++){x-=w[i];if(x<=0)return pool[i]}return pool[0]}
+ const cook=slot==='d'&&d&&P().left!==false&&boxDay(addDays(d,1));const w=pool.map(m=>Math.exp((mealScore(m)+stapleBonus(m))/12)*(cook&&COOKED.has(m.id)?4:1));let x=rnd()*w.reduce((a,b)=>a+b,0);for(let i=0;i<pool.length;i++){x-=w[i];if(x<=0)return pool[i]}return pool[0]}
 // כמויות מדויקות ליום: המנוע פוגע ביעד הקלוריות והחלבון עם כמויות שאפשר למדוד, ושומר על תקרת עומס הסוכר
 function fitDay(day){const T=targets(day.date);if(!T)return;const sg=sugarIssue();
  const F=ENG.fit(day.meals,T.kcal,T.protein,sg,id=>{const m=mealById(id);return mealOK(m)&&simpleOK(m)&&slotOK(m,'s')},cur=>{
@@ -575,6 +579,10 @@ function vProfile(){const p=P(),T=targets();const chips=(arr,opts,field)=>Object
  h+=`<div class="card"><h2>🎯 מטרה</h2><div class="seg">${[['lose','לרדת'],['recomp','לחטב'],['maintain','לשמור'],['gain','לעלות']].map(([k,n])=>`<button aria-pressed="${p.goal===k}" onclick="setP('goal','${k}')">${n}</button>`).join('')}</div>
  <div class="grid2">${inp('goalW','משקל יעד (ק"ג)')}<label class="f"><span>קצב בשבוע</span><select class="in" onchange="setP('rate',this.value,1)">${[.25,.4,.5,.75].map(v=>`<option value="${v}" ${+p.rate===v?'selected':''}>${v} ק"ג</option>`).join('')}</select></label></div></div>`;
  h+=`<div class="card"><h2>🏋️ אימונים קבועים <button class="btn sm act" onclick="workoutSheet('sched')">+ הוסף</button></h2>${(p.sched||[]).map((s,i)=>{const X=WORKOUTS[s.type],b=burn(s,+p.w||70);return `<div class="kv"><span>${X[1]} ${X[0]} · ${s.km?s.km+' ק"מ':s.min+' דק׳'} · ${INTENS[s.int]}<br><span class="tiny">${s.days.map(d=>DN[d]).join(' ')}${s.t?' · בשעה '+s.t:' · <u onclick="schedTime('+i+')">הוסף שעה</u>'} · ${b.gross} קל׳</span></span><button class="btn sm" onclick="P().sched.splice(${i},1);resync();save();render()">✕</button></div>`}).join('')||'<p class="muted small">עוד אין.</p>'}</div>`;
+ {const G={};Object.keys(FOODS).filter(k=>FOODS[k].q&&foodOK(k)).forEach(k=>{(G[GROUP(k)]=G[GROUP(k)]||[]).push(k)});const S=p.staples||[];
+ h+=`<div class="card"><h2>🧺 המוצרים הקבועים שלי</h2><p class="muted small">מסמנים את מה שתמיד יש בבית ושאוכלים באמת. התפריט ייבנה בעיקר מהמוצרים האלה. מסומנים: <b id="stN">${S.length}</b></p>
+ ${Object.entries(G).map(([g,ks])=>`<h3>${g}</h3><div>${ks.map(k=>`<button class="chip" data-st="${k}" aria-pressed="${S.includes(k)}" onclick="togStaple('${k}')">${esc(FOODS[k].n.replace(/ \(.*\)/,''))}</button>`).join('')}</div>`).join('')}
+ <button class="btn pri full" style="margin-top:12px" onclick="stapleApply()">בנה תפריט מהמוצרים שלי</button></div>`}
  h+=`<div class="card"><h2>🍴 אוכל</h2><h3>אוהב/ת</h3>${tagList('likes','למשל: סלמון, חומוס')}<h3>לא אוכל/ת</h3>${tagList('dislikes','למשל: פטריות, טונה')}
  <h3>אלרגיות / רגישויות</h3><div>${chips(p.allergy||[],ALLERGY,'allergy')}</div>
  <label class="f"><span>סגנון תזונה</span><select class="in" onchange="setP('diet',this.value)">${[['all','הכל'],['pesc','בלי בשר (דגים כן)'],['veg','צמחוני'],['vegan','טבעוני']].map(([k,n])=>`<option value="${k}" ${p.diet===k?'selected':''}>${n}</option>`).join('')}</select></label></div>`;
