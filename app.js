@@ -24,7 +24,8 @@ let DB;try{DB=JSON.parse(localStorage.getItem('diet1')||'null')}catch(e){}
 if(!DB||!DB.people){DB={cur:'me',people:{me:blank()}}}
 let ME=DB.people[DB.cur]||Object.values(DB.people)[0];
 Object.values(DB.people).forEach(x=>{x.cgm=x.cgm||[]});
-const save=()=>{try{localStorage.setItem('diet1',JSON.stringify(DB))}catch(e){toast('לא הצלחתי לשמור: הזיכרון בטלפון מלא')}};
+let savedT=0;function savedMark(){let e=document.getElementById('saved');if(!e){e=document.createElement('div');e.id='saved';e.textContent='נשמר ✓';e.setAttribute('role','status');document.body.append(e)}e.classList.add('on');clearTimeout(savedT);savedT=setTimeout(()=>e.classList.remove('on'),1600)}
+const save=()=>{try{localStorage.setItem('diet1',JSON.stringify(DB));if(document.body)savedMark()}catch(e){toast('לא הצלחתי לשמור: הזיכרון בטלפון מלא')}};
 const P=()=>ME.profile;
 
 // ===== חישובים =====

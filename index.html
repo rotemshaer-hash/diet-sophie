@@ -145,6 +145,8 @@ details.more>summary::-webkit-details-marker{display:none}
 a.btn{text-decoration:none;color:inherit}a.btn.pri{color:#0a0f0d}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .grid2>*,.grid3>*{min-width:0}.in{min-width:0;max-width:100%;box-sizing:border-box}input[type=time].in{padding-inline:8px}
+#saved{position:fixed;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translate(-50%,-140%);background:var(--ok);color:#06140d;font-weight:700;font-size:14px;padding:7px 14px;border-radius:999px;z-index:60;box-shadow:var(--sh);transition:transform .25s,opacity .25s;opacity:0;pointer-events:none}#saved.on{transform:translate(-50%,0);opacity:1}
+@media (prefers-reduced-motion:reduce){#saved{transition:none}}
 </style>
 </head>
 <body>
