@@ -1,0 +1,448 @@
+'use strict';
+// ===== עזרים =====
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const r=(x,n=0)=>{const m=10**n;return Math.round((+x||0)*m)/m};
+const r5=x=>Math.round(x/5)*5,r10=x=>Math.round(x/10)*10;
+const iso=d=>{const z=new Date(d);z.setMinutes(z.getMinutes()-z.getTimezoneOffset());return z.toISOString().slice(0,10)};
+const TODAY=()=>iso(new Date());
+const addDays=(s,n)=>{const d=new Date(s+'T12:00');d.setDate(d.getDate()+n);return iso(d)};
+const wd=s=>new Date(s+'T12:00').getDay();
+const weekStart=s=>addDays(s,-wd(s));
+const DN=['א׳','ב׳','ג׳','ד׳','ה׳','ו׳','ש׳'],DFULL=['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'];
+const fmtD=s=>{const d=new Date(s+'T12:00');return `${d.getDate()}.${d.getMonth()+1}`};
+const nis=x=>'₪'+(+x).toFixed(2).replace(/\.00$/,'');
+const MD='<span class="md">⚕️ לבדוק מול רופא / דיאטנית</span>';
+function toast(t){const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.append(e);setTimeout(()=>e.remove(),2600)}
+let seed=1;const rnd=()=>{seed=(seed*16807)%2147483647;return(seed-1)/2147483646};
+const hash=s=>[...s].reduce((a,c)=>(a*31+c.charCodeAt(0))%2147483647,7)||1;
+
+// ===== שמירה: כמה אנשים באותו טלפון =====
+const blank=()=>({profile:{name:'',sex:'f',age:'',h:'',w:'',fat:'',act:1.3,sleep:7,goal:'lose',goalW:'',rate:.4,likes:[],dislikes:[],allergy:[],diet:'all',diag:[],meds:[],sched:[]},
+ labs:[],workouts:[],weights:[],log:[],plan:null,adj:0,checkins:[],de:{}});
+let DB;try{DB=JSON.parse(localStorage.getItem('diet1')||'null')}catch(e){}
+if(!DB||!DB.people){DB={cur:'me',people:{me:blank()}}}
+let ME=DB.people[DB.cur]||Object.values(DB.people)[0];
+const save=()=>{try{localStorage.setItem('diet1',JSON.stringify(DB))}catch(e){toast('לא הצלחתי לשמור: הזיכרון בטלפון מלא')}};
+const P=()=>ME.profile;
+
+// ===== חישובים =====
+const PACE={run:[7.5,6.3,5.3],walk:[13,11,9.5],hike:[16,14,12],bike:[3.6,2.7,2.1]};// דקות לק"מ לפי עוצמה
+function wMin(w){return w.min||(w.km&&PACE[w.type]?r(w.km*PACE[w.type][w.int]):0)}
+function burn(w,kg){const W=WORKOUTS[w.type];if(!W)return{gross:0,net:0};const met=W[2+(+w.int||0)],m=wMin(w);
+ const k=3.5*kg/200*m;return{gross:r(met*k),net:r((met-1)*k),min:m}}
+function bmr(p){const w=+p.w,h=+p.h,a=+p.age;if(!w||!h||!a)return 0;
+ if(+p.fat>0)return 370+21.6*w*(1-p.fat/100);// Katch-McArdle: לפי מסת הגוף הרזה
+ return 10*w+6.25*h-5*a+(p.sex==='m'?5:-161)}// Mifflin-St Jeor
+function dayWorkouts(d){const L=ME.workouts.filter(x=>x.date===d);if(L.length)return L.map(x=>({...x,done:1}));
+ return(P().sched||[]).filter(s=>(s.days||[]).includes(wd(d))).map(s=>({...s,planned:1}))}
+function targets(d=TODAY()){const p=P(),B=bmr(p);if(!B)return null;const kg=+p.w;
+ const base=B*(+p.act||1.3),W=dayWorkouts(d),ex=W.reduce((a,w)=>a+burn(w,kg).net,0);
+ let def=0;const rate=+p.rate||.4;
+ if(p.goal==='lose'){def=Math.min(rate*1100,base*(+p.sleep&&+p.sleep<6.5?.2:.25))}
+ else if(p.goal==='recomp')def=base*.1;else if(p.goal==='gain')def=-Math.min(rate*1100,350);
+ const floor=Math.max(B,p.sex==='m'?1500:1200);
+ let kcal=Math.max(floor,base-def+(ME.adj||0))+ex*.85;// מחזירים 85% מהשריפה באימון, כי מחשבוני שריפה נוטים להגזים
+ kcal=r10(kcal);
+ let pk;const lbm=+p.fat>0?kg*(1-p.fat/100):0,hiFat=+p.fat>(p.sex==='m'?25:32);
+ if(p.goal==='lose'||p.goal==='recomp'){const ref=+p.goalW?Math.max(+p.goalW,kg*.9):kg;pk=1.8*ref}else pk=(p.goal==='gain'?1.8:1.6)*kg;
+ if(lbm&&hiFat)pk=Math.min(pk,2.3*lbm);
+ const ckd=(p.diag||[]).includes('ckd')||labStatus('egfr')==='lo';if(ckd)pk=Math.min(pk,.8*kg);
+ const protein=r5(pk),fat=r(kcal*.28/9),carbs=Math.max(0,r((kcal-protein*4-fat*9)/4));
+ return{kcal,protein,fat,carbs,bmr:r(B),base:r(base),ex,W,def:r(def),floor:r(floor),ckd,kg}}
+
+// ===== בדיקות דם =====
+function labDef(k){return LABS.find(l=>l.k===k)}
+function rangeOf(e){const d=labDef(e.k)||{},f=P().sex==='f'&&d.f||{};
+ return{lo:e.lo??f.lo??d.lo,hi:e.hi??f.hi??d.hi,bh:d.bh,bl:d.bl}}
+function stOf(e){const R=rangeOf(e),v=+e.v;if(R.hi!=null&&v>R.hi)return R.bh!=null&&v<=R.bh?'bd':'hi';if(R.lo!=null&&v<R.lo)return R.bl!=null&&v>=R.bl?'bd':'lo';return'ok'}
+function latest(){const m={};[...ME.labs].sort((a,b)=>a.date<b.date?-1:1).forEach(t=>t.tests.forEach(e=>{m[e.k||e.n]={...e,date:t.date}}));return m}
+function labStatus(k){const e=latest()[k];if(!e)return'';const s=stOf(e);if(s==='bd'){const R=rangeOf(e);return +e.v>R.hi?'hi':'lo'}return s}
+const lastLabDate=()=>ME.labs.reduce((a,t)=>t.date>a?t.date:a,'');
+
+// ===== התאמה אישית: מה אסור, מה חשוב =====
+function weights(){const p=P(),dg=p.diag||[],L=latest(),hi=k=>L[k]&&+L[k].v>rangeOf(L[k]).hi,lo=k=>L[k]&&+L[k].v<rangeOf(L[k]).lo;
+ const w={sugar:1,sod:1,sat:1,purine:0,kHigh:0,unsat:0,gi:0};
+ dg.forEach(k=>{const d=DIAG[k];if(!d)return;if(d.sugar)w.sugar+=d.sugar;if(d.sodium)w.sod+=d.sodium;if(d.sat)w.sat+=d.sat;if(d.purine)w.purine+=d.purine;if(d.kHigh)w.kHigh+=d.kHigh});
+ if(hi('a1c')||hi('glu')||hi('ins')){w.sugar+=1;w.gi+=1}
+ if(hi('ldl')||hi('chol'))w.sat+=1;if(hi('tg'))w.sugar+=.5;if(lo('hdl'))w.unsat+=1;if(hi('uric'))w.purine+=1.5;if(hi('k'))w.kHigh+=1.5;
+ medHits().forEach(m=>{if(m.kHigh)w.kHigh+=1});return w}
+function medHits(){const t=(P().meds||[]).join(' ').toLowerCase();return MEDS.filter(m=>m.m.some(x=>t.includes(x.toLowerCase())))}
+function excl(){const p=P(),s=new Set(p.allergy||[]);
+ if(p.diet==='veg'){s.add('meat');s.add('fish')}if(p.diet==='vegan'){['meat','fish','dairy','egg'].forEach(x=>s.add(x))}if(p.diet==='pesc')s.add('meat');
+ (p.diag||[]).forEach(k=>(DIAG[k]?.excl||[]).forEach(x=>s.add(x)));medHits().forEach(m=>(m.excl||[]).forEach(x=>s.add(x)));
+ if(s.has('gluten'))s.add('oats');return s}
+const disliked=name=>(P().dislikes||[]).some(w=>w&&name.includes(w));
+const liked=name=>(P().likes||[]).some(w=>w&&w!=='הכל'&&name.includes(w));
+function foodOK(k){const f=FOODS[k];if(!f)return false;const E=excl();return!f.t.some(t=>E.has(t))&&!disliked(f.n)}
+
+// ציון אישי 0-100 למוצר: צפיפות חלבון, סיבים, סוכר, נתרן, שומן רווי, ומה שחשוב לך לפי הבדיקות והאבחנות
+function score(v,tags=[],name=''){const[kc,pr,,fat,fib,sug,na,sat]=v,W=weights(),why=[];
+ const E=excl();const bad=tags.find(t=>E.has(t));if(bad)return{s:0,why:['לא מתאים לך: '+(ALLERGY[bad]||{meat:'בשר',fish:'דגים',grapefruit:'אשכולית עם התרופה',tyramine:'טירמין עם התרופה',oats:'שיבולת שועל (צליאק)'}[bad]||bad)]};
+ if(name&&disliked(name))return{s:0,why:['ברשימת "לא אוכל"']};
+ const per=Math.max(kc,20)/100;let s=48;
+ const pd=pr*4/Math.max(kc,1);s+=Math.min(pd,.85)*55;if(pd>.35)why.push('הרבה חלבון לכל קלוריה');
+ const fb=Math.min(fib/per,6);s+=fb*2.6;if(fib>=4)why.push('עשיר בסיבים');
+ const sg=sug*W.sugar*.55;s-=sg;if(sug>12)why.push(W.sugar>1.5?'הרבה סוכר: פחות מתאים לערכי הסוכר שלך':'הרבה סוכר');
+ s-=na/100*1.1*W.sod;if(na>600)why.push(W.sod>1?'הרבה נתרן: חשוב לך לצמצם':'הרבה נתרן');
+ s-=sat*1.1*W.sat;if(sat>5)why.push(W.sat>1?'שומן רווי: שים לב לכולסטרול':'שומן רווי גבוה');
+ const un=Math.max(0,fat-sat);s+=Math.min(un*.15,8)*(1+W.unsat);if(un>20&&W.unsat)why.push('שומן בריא שעוזר להעלות HDL');
+ if(tags.includes('gi')&&W.gi){s-=8;why.push('מעלה סוכר מהר')}
+ if(tags.includes('purine')&&W.purine){s-=8*W.purine;why.push('עשיר בפורינים')}
+ if(tags.includes('kHigh')&&W.kHigh){s-=6*W.kHigh;why.push('עשיר באשלגן: לבדוק מול הרופא')}
+ if(name&&liked(name)){s+=5;why.push('אתה אוהב את זה')}
+ return{s:Math.max(1,Math.min(100,r(s))),why}}
+const foodScore=k=>{const f=FOODS[k];return score(f.v,f.t,f.n)};
+const scColor=s=>s>=75?'var(--ok)':s>=55?'var(--acc)':s>=35?'var(--warn)':'var(--bad)';
+const scoreEl=s=>`<span class="score" style="--v:${s};--c:${scColor(s)}">${s}</span>`;
+
+// ===== הערות רפואיות ואישיות =====
+function notes(){const p=P(),out=[],L=latest();
+ Object.values(L).forEach(e=>{const s=stOf(e),d=labDef(e.k);if(s==='ok'||!d)return;const up=+e.v>rangeOf(e).hi;const t=up?d.hiT:d.loT;
+  if(t)out.push({h:`🩸 ${d.n}: ${e.v} ${e.u||d.u}`,t,md:1})});
+ if(L.tsh&&+L.tsh.v>rangeOf(L.tsh).hi&&medHits().some(m=>/תירוקס|thyrox/i.test(m.n)))out.unshift({h:'🦋 TSH גבוה למרות הטיפול',t:'TSH מעל הטווח בזמן שלוקחים לבותירוקסין: ייתכן שהמינון צריך התאמה. אל תשנה מינון לבד.',md:1});
+ medHits().forEach(m=>out.push({h:'💊 '+m.n,t:m.t,md:1}));
+ (p.diag||[]).forEach(k=>{const d=DIAG[k];if(d)d.notes.forEach(t=>out.push({h:d.n,t,md:1}))});
+ const ld=lastLabDate();if(ld&&(Date.now()-new Date(ld))/864e5>270)out.push({h:'🗓️ הבדיקות ישנות',t:`הבדיקות האחרונות מ-${fmtD(ld)}.${ld.slice(0,4)}. כדאי לבקש בדיקות חדשות, כדי שהתפריט יתאים למצב של היום.`,md:1});
+ if(+p.sleep&&+p.sleep<6.5)out.push({h:'😴 שינה',t:'פחות מ-6.5 שעות שינה מעלה רעב ומקשה על ירידה במשקל. האפליקציה הקטינה את הגירעון הקלורי.'});
+ const T=targets();if(T&&p.goal==='lose'&&T.kcal-T.ex*.85<=T.floor+5)out.push({h:'⚖️ רצפת קלוריות',t:`היעד נעצר ב-${T.floor} קלוריות כדי לא לרדת מתחת לשריפה הבסיסית. הירידה תהיה איטית ובטוחה יותר.`});
+ return out}
+
+// ===== תפריט שבועי =====
+function mealNut(m,f=1){let k=0,pr=0,c=0,fa=0;m.i.forEach(([id,g])=>{const v=FOODS[id].v,x=g*f/100;k+=v[0]*x;pr+=v[1]*x;c+=v[2]*x;fa+=v[3]*x});return{k:r(k),p:r(pr),c:r(c),f:r(fa)}}
+const mealById=id=>MEALS.find(m=>m.id===id);
+function mealOK(m){return m.i.every(([k])=>foodOK(k))}
+function mealScore(m){const n=mealNut(m);let s=0,t=0;m.i.forEach(([k,g])=>{const e=FOODS[k].v[0]*g/100;s+=foodScore(k).s*e;t+=e});
+ return(t?s/t:50)+(liked(m.n)||m.i.some(([k])=>liked(FOODS[k].n))?6:0)+Math.min(n.p/Math.max(n.k,1)*40,12)}
+function slotsFor(d){return dayWorkouts(d).length?['b','l','pre','post','d']:['b','l','s','d']}
+const SLOT={b:'ארוחת בוקר',l:'ארוחת צהריים',d:'ארוחת ערב',s:'ביניים',pre:'לפני אימון',post:'אחרי אימון',x:'תוספת חלבון'};
+function pickMeal(slot,de,avoid){let pool=MEALS.filter(m=>m.s.includes(slot)&&mealOK(m)&&!avoid.has(m.id));
+ const dp=pool.filter(m=>m.de);pool=de&&dp.length?dp:pool.filter(m=>!m.de);
+ if(!pool.length)pool=MEALS.filter(m=>m.s.includes(slot)&&mealOK(m));if(!pool.length)return null;
+ const w=pool.map(m=>Math.exp(mealScore(m)/12));let x=rnd()*w.reduce((a,b)=>a+b,0);for(let i=0;i<pool.length;i++){x-=w[i];if(x<=0)return pool[i]}return pool[0]}
+function fitDay(day){const T=targets(day.date);if(!T)return;day.meals=day.meals.filter(m=>m.slot!=='x');
+ const tot=()=>day.meals.reduce((a,m)=>{const n=mealNut(mealById(m.id));return{k:a.k+n.k,p:a.p+n.p}},{k:0,p:0});
+ let t=tot(),f=Math.min(1.7,Math.max(.5,T.kcal/t.k));
+ if(t.p*f<T.protein*.97){const px=['ppud','yogfruit','cottuna','de_ppud','edam','eggs2'].map(mealById).filter(m=>m&&mealOK(m)&&(!!m.de===!!day.de||!m.de)).sort((a,b)=>mealNut(b).p-mealNut(a).p)[0];
+  if(px){day.meals.push({id:px.id,slot:'x'});t=tot();f=Math.min(1.7,Math.max(.5,T.kcal/t.k))}}
+ day.meals.forEach(m=>m.f=r(f,2));day.k=r(t.k*f);day.p=r(t.p*f)}
+function buildDay(d,prevIds){const day={date:d,de:!!ME.de[d],meals:[]};const avoid=new Set(prevIds);
+ slotsFor(d).forEach(sl=>{const m=pickMeal(sl,day.de,avoid);if(m){day.meals.push({id:m.id,slot:sl});avoid.add(m.id)}});fitDay(day);return day}
+function buildWeek(force){const ws=weekStart(TODAY());if(!force&&ME.plan&&ME.plan.wk===ws&&ME.plan.days.length===14)return;seed=hash(ws+(P().name||'')+(force?Date.now():''));
+ const keep=!force&&ME.plan?ME.plan.days.filter(d=>d.date>=ws):[];const days=[];let prev=[];
+ for(let i=0;i<14;i++){const d=addDays(ws,i);let day=keep.find(x=>x.date===d);if(!day)day=buildDay(d,prev);days.push(day);prev=[...prev.slice(-8),...day.meals.map(m=>m.id)]}
+ ME.plan={wk:ws,days};save()}
+function amountTxt(k,g){const f=FOODS[k];if(f.u){const n=Math.max(.5,Math.round(g/f.u*2)/2);return `${n} ${f.uName}`}return g>=1000?`${r(g/1000,1)} ק"ג`:`${r5(g)} ג׳`}
+
+// ===== Claude (אותו מפתח של סל הקניות החכם) =====
+const KEY=()=>{try{return localStorage.getItem('sc2-ai')||''}catch(e){return''}};
+let SDK=null;
+async function claude(content,schema,system){const k=KEY();if(!k)throw new Error('צריך מפתח Claude. אפשר להכניס אותו בלשונית "אני", או בסל הקניות החכם: זה אותו מפתח.');
+ SDK=SDK||(await import('https://esm.sh/@anthropic-ai/sdk')).default;
+ const client=new SDK({apiKey:k,dangerouslyAllowBrowser:true});
+ const req={model:'claude-opus-5-5',max_tokens:8000,betas:['server-side-fallback-2026-07-01'],fallbacks:'default',
+  output_config:{effort:'low',format:{type:'json_schema',schema}},system,messages:[{role:'user',content}]};
+ let res;try{res=await client.beta.messages.create(req)}catch(e){
+  if(e instanceof SDK.AuthenticationError)throw new Error('המפתח לא תקין.');
+  if(e instanceof SDK.RateLimitError)throw new Error('יותר מדי בקשות. נסה שוב בעוד דקה.');
+  if(e instanceof SDK.APIConnectionError)throw new Error('אין חיבור לאינטרנט.');
+  if(e instanceof SDK.APIError)throw new Error('שגיאה מ-Claude: '+(e.message||'').slice(0,120));throw e}
+ if(res.stop_reason==='refusal')throw new Error('Claude לא יכול לעזור עם הבקשה הזו.');
+ const t=res.content.filter(c=>c.type==='text').map(c=>c.text).join('');try{return JSON.parse(t)}catch(e){throw new Error('לא הצלחתי להבין את התשובה. נסה שוב.')}}
+function shrink(file,m=1400){return new Promise((ok,no)=>{const im=new Image();im.onload=()=>{const sc=Math.min(1,m/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=im.width*sc;c.height=im.height*sc;c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(im.src);ok(c.toDataURL('image/jpeg',.82).split(',')[1])};im.onerror=()=>no(new Error('לא הצלחתי לקרוא את התמונה'));im.src=URL.createObjectURL(file)})}
+const img=d=>({type:'image',source:{type:'base64',media_type:'image/jpeg',data:d}});
+let camCb=null;function pickPhoto(cb,gallery){camCb=cb;(gallery?$('gal'):$('cam')).click()}
+['cam','gal'].forEach(id=>$(id).onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f&&camCb){const cb=camCb;camCb=null;cb(f)}});
+
+// ===== סל הקניות החכם: מחירים ושליחה =====
+let CART=null,cartLoading=null;
+const cartBase=()=>location.origin+'/smart-cart/';
+const region=()=>{try{return localStorage.getItem('sc2-region')||'center'}catch(e){return'center'}};
+function loadCart(){if(CART)return Promise.resolve(CART);if(cartLoading)return cartLoading;
+ cartLoading=fetch(cartBase()+`data-${region()}.json`).then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>CART=d).catch(()=>{cartLoading=null;throw new Error('לא הצלחתי לטעון את המחירים מסל הקניות החכם.')});return cartLoading}
+const stem=w=>w.length>3?w.replace(/(יות|ות|ים|ה|י)$/,''):w;
+function cartMatch(q){const D=CART;const ws=q.split(/\s+/).filter(Boolean);if(!ws.length)return null;
+ const hit=p=>ws.every(w=>p[1].includes(w)||p[1].includes(stem(w)));
+ const rx=ws.map(w=>new RegExp('(^|[\\s"\'(])'+w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'($|[\\s,.)])'));
+ const whole=p=>rx.every(x=>x.test(p[1])),lead=p=>p[1].startsWith(ws[0]+' ')||p[1]===ws[0],sc=p=>(lead(p)?2:0)+(whole(p)?1:0);
+ const gs=D.p.filter(p=>p[0].startsWith('g:')&&hit(p)).sort((a,b)=>sc(b)-sc(a));
+ const c=D.p.filter(p=>!p[0].startsWith('g:')&&hit(p));if(!gs.length&&!c.length)return null;
+ const cov=p=>p[4].filter(Boolean).length;c.sort((a,b)=>sc(b)-sc(a)||cov(b)-cov(a)||a[1].length-b[1].length);
+ if(gs.length&&(sc(gs[0])>=(c.length?sc(c[0]):0)||sc(gs[0])>=1))return gs[0];return c[0]}
+function cheapest(p){let b=null;p[4].forEach((v,i)=>{if(v&&CART.chains[i]?.ok&&(!b||v<b.v))b={v,n:CART.chains[i].n}});return b}
+function cartQty(k,g,p){const f=FOODS[k];if(p[3])return Math.max(.5,Math.ceil(g/1000*2)/2);
+ if(f.pack)return Math.max(1,Math.ceil(g/f.u/f.pack));const sz=p[7]&&p[7][0];return Math.max(1,Math.ceil(g/((sz||.5)*1000)))}
+async function sendToCart(list){await loadCart();let items=[];try{items=JSON.parse(localStorage.getItem('sc2-items')||'[]')}catch(e){}
+ let n=0,miss=[];list.forEach(({k,g})=>{const p=cartMatch(FOODS[k].q);if(!p){miss.push(FOODS[k].n);return}const q=cartQty(k,g,p);
+  const ex=items.find(x=>x.id===p[0]);if(ex)ex.qty=r(ex.qty+q,1);else items.push({id:p[0],name:p[1],qty:q,t:Date.now()});n++});
+ localStorage.setItem('sc2-items',JSON.stringify(items));return{n,miss}}
+
+// ===== ניווט =====
+let TAB='today',selDay=null,mtab='labs';
+const TITLES={today:'היום',menu:'תפריט שבועי',shop:'סל מוצרים',metrics:'המדדים שלי',profile:'הפרופיל שלי'};
+function go(t){TAB=t;document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.t===t?'page':'false'));$('hTitle').textContent=TITLES[t];render();scrollTo({top:0,behavior:'instant'})}
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.t)};
+$('hAv').onclick=()=>peopleSheet();
+$('fab').onclick=()=>plateSheet();
+function render(){const p=P();$('hAv').textContent=(p.name||'?').trim()[0]||'?';
+ const d=new Date();$('hSub').textContent=`${p.name?p.name+' · ':''}יום ${DFULL[d.getDay()]}, ${d.getDate()}.${d.getMonth()+1}`;
+ $('fab').classList.toggle('hide',TAB==='profile');
+ if(!bmr(p)&&TAB!=='profile'){$('view').innerHTML=welcome();return}
+ buildWeek();({today:vToday,menu:vMenu,shop:vShop,metrics:vMetrics,profile:vProfile})[TAB]()}
+function welcome(){return `<div class="card"><div class="empty"><div class="e">🥗</div><h2 style="justify-content:center">ברוכים הבאים</h2>
+ <p>כדי לחשב יעד קלוריות וחלבון ולבנות תפריט, צריך כמה פרטים: גיל, גובה, משקל ומטרה.</p>
+ <button class="btn pri full" onclick="go('profile')">למלא פרופיל</button></div></div>`}
+
+// ===== גיליון תחתון =====
+const sheet=$('sheet');
+function openSheet(html){$('sheetBody').innerHTML=html;if(!sheet.open)sheet.showModal()}
+const closeSheet=()=>sheet.close();
+sheet.addEventListener('click',e=>{if(e.target===sheet)closeSheet()});
+
+// ===== מסך: היום =====
+function eatenOn(d){return ME.log.filter(x=>x.date===d).reduce((a,x)=>({k:a.k+(+x.k||0),p:a.p+(+x.p||0)}),{k:0,p:0})}
+function ring(v,max,col,size=148,sw=14){const rr=(size-sw)/2,c=2*Math.PI*rr,pc=Math.min(1,v/Math.max(max,1));
+ return `<svg viewBox="0 0 ${size} ${size}"><circle cx="${size/2}" cy="${size/2}" r="${rr}" stroke="var(--card2)" stroke-width="${sw}"/><circle cx="${size/2}" cy="${size/2}" r="${rr}" stroke="${col}" stroke-width="${sw}" stroke-dasharray="${c}" stroke-dashoffset="${c*(1-pc)}"/></svg>`}
+function vToday(){const d=TODAY(),T=targets(d),E=eatenOn(d),day=ME.plan.days.find(x=>x.date===d),N=notes();
+ const left=T.kcal-E.k;let h=`<div class="card"><div class="rings">
+ <div class="ring">${ring(E.k,T.kcal,'url(#g1)')}<svg width="0" height="0" style="position:absolute"><defs><linearGradient id="g1"><stop offset="0" stop-color="var(--acc)"/><stop offset="1" stop-color="var(--acc2)"/></linearGradient></defs></svg>
+ <div class="c"><div><div class="big">${Math.abs(r(left))}</div><div class="tiny">${left>=0?'קלוריות נשארו':'קלוריות מעל היעד'}</div></div></div></div>
+ <div class="stat"><div class="s"><b>${r(E.k)} / ${T.kcal}</b><span>קלוריות היום</span></div>
+ <div class="s"><b>${r(E.p)} / ${T.protein} ג׳</b><span>חלבון</span><div class="bar p"><i style="width:${Math.min(100,E.p/T.protein*100)}%"></i></div></div>
+ <div class="s tiny">${T.ex?`כולל ${r(T.ex*.85)} קלוריות על אימון`:'יום מנוחה'}</div></div></div></div>`;
+ // אימונים
+ h+=`<div class="card"><h2>🏃 אימונים היום <button class="btn sm act" onclick="workoutSheet()">+ הוסף</button></h2>`;
+ const W=dayWorkouts(d);h+=W.length?W.map(w=>{const b=burn(w,T.kg),X=WORKOUTS[w.type];return `<div class="kv"><span>${X[1]} ${X[0]} · ${w.km?w.km+' ק"מ':b.min+' דק׳'} · ${INTENS[w.int]}${w.planned?' <span class="tiny">(מתוכנן)</span>':''}</span><b>${b.gross} קל׳</b></div>`}).join(''):'<p class="muted small">אין אימון מתוכנן היום.</p>';
+ if(W.length){const pre=day&&day.meals.find(m=>m.slot==='pre'),post=day&&day.meals.find(m=>m.slot==='post');
+  h+=`<div class="note"><b>⚡ לפני: ${pre?esc(mealById(pre.id).n):'פחמימה קלה'}</b><span class="small muted">60-90 דקות לפני: פחמימה קלה לעיכול ומעט חלבון, בלי הרבה שומן וסיבים.</span></div>
+  <div class="note"><b>💪 אחרי: ${post?esc(mealById(post.id).n):'חלבון ופחמימה'}</b><span class="small muted">עד שעתיים אחרי: 25-40 ג׳ חלבון ופחמימה כדי לבנות שריר ולמלא אנרגיה.</span></div>`}
+ h+='</div>';
+ // ארוחות
+ h+=`<div class="card"><h2>🍽️ הארוחות של היום</h2>${day?day.meals.map((m,i)=>mealRow(day,m,i,true)).join(''):''}
+ ${ME.log.filter(x=>x.date===d&&x.src!=='plan').map(x=>`<div class="meal"><div class="em">${x.src==='photo'?'📸':'✍️'}</div><div class="grow"><div class="t">${esc(x.name)}</div><div class="k">${r(x.k)} קל׳ · ${r(x.p)} ג׳ חלבון</div></div><button class="done" aria-pressed="true" onclick="delLog('${x.id}')" aria-label="מחק">✕</button></div>`).join('')}
+ <div class="grid2" style="margin-top:10px"><button class="btn" onclick="plateSheet()">📸 צלם צלחת</button><button class="btn" onclick="manualSheet()">✍️ הוסף ידנית</button></div></div>`;
+ // מעקב שבועי
+ const lc=ME.checkins[ME.checkins.length-1];if(!lc||(Date.now()-new Date(lc.date))/864e5>=6.5)h+=`<div class="card"><h2>📅 הגיע הזמן למעקב שבועי</h2><p class="muted small">שקילה קצרה ושתי שאלות, והאפליקציה תכוונן את היעד לשבוע הבא.</p><button class="btn pri full" onclick="checkinSheet()">להתחיל</button></div>`;
+ if(N.length)h+=`<div class="card"><h2>🩺 חשוב לדעת</h2>${N.slice(0,3).map(noteEl).join('')}${N.length>3?`<button class="btn sm" onclick="go('metrics')">עוד ${N.length-3} הערות</button>`:''}</div>`;
+ $('view').innerHTML=h}
+const noteEl=n=>`<div class="note${n.md?' medn':''}"><b>${esc(n.h)}</b>${esc(n.t)}${n.md?'<div style="margin-top:6px">'+MD+'</div>':''}</div>`;
+function mealRow(day,m,i,check){const M=mealById(m.id);if(!M)return'';const n=mealNut(M,m.f),key=day.date+'#'+i,done=ME.log.some(x=>x.pk===key);
+ return `<div class="meal"><div class="em">${M.e}</div><div class="grow"><div class="slot">${SLOT[m.slot]}</div><div class="t">${esc(M.n)}</div>
+ <div class="k">${n.k} קל׳ · ${n.p} ג׳ חלבון</div><div class="ing">${M.i.map(([k,g])=>`${amountTxt(k,g*m.f)} ${esc(FOODS[k].n.replace(/ \(.*\)/,''))}`).join(' · ')}</div>
+ ${check?'':`<button class="btn sm" style="margin-top:8px" onclick="reroll('${day.date}',${i})">🔄 החלף</button>`}</div>
+ ${check?`<button class="done" aria-pressed="${done}" onclick="toggleEat('${day.date}',${i})" aria-label="אכלתי">✓</button>`:''}</div>`}
+function toggleEat(d,i){const key=d+'#'+i,ex=ME.log.find(x=>x.pk===key);if(ex)ME.log=ME.log.filter(x=>x!==ex);else{const day=ME.plan.days.find(x=>x.date===d),m=day.meals[i],M=mealById(m.id),n=mealNut(M,m.f);
+ ME.log.push({id:'l'+Date.now(),pk:key,date:d,name:M.n,k:n.k,p:n.p,src:'plan'})}save();render()}
+function delLog(id){ME.log=ME.log.filter(x=>x.id!==id);save();render()}
+
+// גיליון אימון
+let WS={type:'run',int:1,min:30,km:'',days:[]};
+function workoutSheet(mode){WS={type:'run',int:1,min:30,km:'',days:[],mode:mode||'log'};drawWS()}
+function drawWS(){const kg=+P().w||70,b=burn(WS,kg);
+ openSheet(`<h2>${WS.mode==='sched'?'אימון קבוע בשבוע':'הוספת אימון'}</h2>
+ <div class="wgrid">${Object.entries(WORKOUTS).map(([k,w])=>`<button aria-pressed="${WS.type===k}" onclick="WS.type='${k}';drawWS()"><span class="i">${w[1]}</span>${w[0]}</button>`).join('')}</div>
+ <h3>עוצמה</h3><div class="seg">${INTENS.map((t,i)=>`<button aria-pressed="${WS.int===i}" onclick="WS.int=${i};drawWS()">${t}</button>`).join('')}</div>
+ ${PACE[WS.type]?`<label class="f"><span>מרחק בק"מ (אם ממלאים, הדקות מחושבות לבד)</span><input class="in" type="number" inputmode="decimal" step="0.1" value="${WS.km}" oninput="WS.km=+this.value||'';WS.min=WS.km?0:30;upWS()"></label>`:''}
+ <label class="f ${WS.km?'hide':''}" id="minL"><span>משך: <b id="minV">${WS.min}</b> דקות</span><input type="range" min="5" max="180" step="5" value="${WS.min||30}" oninput="WS.min=+this.value;upWS()"></label>
+ ${WS.mode==='sched'?`<h3>באילו ימים?</h3><div>${DN.map((d,i)=>`<button class="chip" aria-pressed="${WS.days.includes(i)}" onclick="WS.days=WS.days.includes(${i})?WS.days.filter(x=>x!==${i}):[...WS.days,${i}];drawWS()">${d}</button>`).join('')}</div>`:''}
+ <div class="card" style="text-align:center"><div class="bignum" id="wsK">${b.gross}</div><div class="muted small" id="wsN">קלוריות באימון (${b.net} מעבר למנוחה${WS.km?`, כ-${b.min} דקות`:''})</div></div>
+ <button class="btn pri full" onclick="saveWS()">שמור</button>`)}
+function upWS(){const b=burn(WS,+P().w||70);$('wsK').textContent=b.gross;$('wsN').textContent=`קלוריות באימון (${b.net} מעבר למנוחה${WS.km?`, כ-${b.min} דקות`:''})`;const mv=$('minV');if(mv)mv.textContent=WS.min;$('minL').classList.toggle('hide',!!WS.km)}
+function saveWS(){const w={type:WS.type,int:WS.int,min:WS.km?0:WS.min,km:WS.km||0};
+ if(WS.mode==='sched'){if(!WS.days.length){toast('בחר לפחות יום אחד');return}P().sched.push({...w,days:WS.days})}
+ else{const d=TODAY();ME.workouts.push({...w,date:d,id:'w'+Date.now()})}
+ ME.plan.days.forEach(fitDay);save();closeSheet();render();toast('האימון נשמר, היעד עודכן')}
+
+// גיליון ידני
+function manualSheet(){openSheet(`<h2>הוספה ידנית</h2><label class="f"><span>מה אכלת?</span><input class="in" id="mN"></label>
+ <div class="grid2"><label class="f"><span>קלוריות</span><input class="in" id="mK" type="number" inputmode="numeric"></label><label class="f"><span>חלבון (ג׳)</span><input class="in" id="mP" type="number" inputmode="numeric"></label></div>
+ <button class="btn pri full" onclick="addManual()">הוסף</button>`)}
+function addManual(){const n=$('mN').value.trim(),k=+$('mK').value,p=+$('mP').value;if(!n||!k){toast('צריך שם וקלוריות');return}
+ ME.log.push({id:'l'+Date.now(),date:TODAY(),name:n,k,p,src:'manual'});save();closeSheet();render()}
+
+// ===== צילום צלחת =====
+const PLATE={type:'object',additionalProperties:false,required:['items','note'],properties:{note:{type:'string'},items:{type:'array',items:{type:'object',additionalProperties:false,required:['name','grams','kcal','protein'],properties:{name:{type:'string'},grams:{type:'number'},kcal:{type:'number'},protein:{type:'number'}}}}}};
+let plateRes=null;
+function plateSheet(){openSheet(`<h2>📸 צילום צלחת</h2><p class="muted">צלם את הצלחת מלמעלה, באור טוב. Claude יזהה מה יש בה ויעריך כמויות, קלוריות וחלבון. אחר כך אפשר לתקן.</p>
+ <div class="grid2"><button class="btn pri" onclick="pickPhoto(plateGo)">📷 מצלמה</button><button class="btn" onclick="pickPhoto(plateGo,1)">🖼️ מהגלריה</button></div><div id="plateOut"></div>`)}
+async function plateGo(file){const o=$('plateOut');o.innerHTML='<p><span class="spin"></span> Claude מסתכל על הצלחת…</p>';
+ try{const d=await shrink(file);const res=await claude([img(d),{type:'text',text:'זו צלחת אוכל. זהה כל רכיב, הערך את המשקל בגרם לפי גודל הצלחת והכלים, וחשב קלוריות וחלבון לכל רכיב. כולל שמן ורטבים שנראים. שמות בעברית, קצרים. note: משפט אחד על ההערכה (למשל מה קשה לראות).'}],PLATE,'אתה דיאטן קליני שמעריך ארוחות מתמונה. מדויק ושמרני, לא מנחש רכיבים שלא רואים.');
+  plateRes=res;drawPlate()}catch(e){o.innerHTML=`<div class="note">⚠️ ${esc(e.message)}</div>`}}
+function drawPlate(){const R=plateRes,o=$('plateOut');const K=R.items.reduce((a,x)=>a+x.kcal,0),Pr=R.items.reduce((a,x)=>a+x.protein,0);
+ o.innerHTML=`<div class="card" style="text-align:center"><div class="bignum">${r(K)}</div><div class="muted">קלוריות · ${r(Pr)} ג׳ חלבון</div></div>
+ ${R.items.map((x,i)=>`<div class="kv"><span>${esc(x.name)} <span class="tiny">~${r(x.grams)} ג׳</span></span><span><input class="in" style="width:80px;min-height:36px;padding:4px 8px" type="number" value="${r(x.kcal)}" onchange="plateRes.items[${i}].kcal=+this.value;drawPlate()"> קל׳</span></div>`).join('')}
+ <p class="tiny">${esc(R.note)} · זו הערכה מתמונה, הטעות יכולה להגיע ל-20%-30%.</p><button class="btn pri full" onclick="plateSave()">הוסף ליומן של היום</button>`}
+function plateSave(){const R=plateRes;ME.log.push({id:'l'+Date.now(),date:TODAY(),name:R.items.map(x=>x.name).join(', ').slice(0,80),k:r(R.items.reduce((a,x)=>a+x.kcal,0)),p:r(R.items.reduce((a,x)=>a+x.protein,0)),src:'photo'});save();closeSheet();go('today');toast('נוסף ליומן')}
+
+// ===== מסך: תפריט =====
+function vMenu(){const days=ME.plan.days;selDay=selDay&&days.some(x=>x.date===selDay)?selDay:(days.find(x=>x.date===TODAY())||days[0]).date;
+ const day=days.find(x=>x.date===selDay),T=targets(selDay);
+  let h=`<div class="days">${days.map((x,i)=>`${i===7?'<span class="tiny" style="align-self:center;writing-mode:vertical-rl">שבוע הבא</span>':''}<button class="day" aria-pressed="${x.date===selDay}" onclick="selDay='${x.date}';render()">${DN[wd(x.date)]}<b>${fmtD(x.date).split('.')[0]}</b><span class="fl">${x.de?'🇩🇪':dayWorkouts(x.date).length?'🏃':''}</span></button>`).join('')}</div>
+ <div class="card"><h2>יום ${DFULL[wd(selDay)]} <span class="act tiny">${day.k} / ${T.kcal} קל׳ · ${day.p} / ${T.protein} ג׳ חלבון</span></h2>
+ <div class="row" style="margin:6px 0 10px"><span class="grow small">🇩🇪 יום בגרמניה</span><button class="chip" aria-pressed="${day.de}" onclick="toggleDE('${selDay}')">${day.de?'כן':'לא'}</button></div>
+ ${day.meals.map((m,i)=>mealRow(day,m,i,false)).join('')}</div>`;
+ if(day.de)h+=`<div class="card"><h2>🇩🇪 טיפים לגרמניה</h2>${DE_TIPS.map(t=>`<div class="note small">${esc(t)}</div>`).join('')}</div>`;
+ h+=`<button class="btn full" onclick="if(confirm('לבנות תפריט חדש לשבועיים הקרובים?')){buildWeek(1);render()}">✨ תפריט חדש</button>`;
+ $('view').innerHTML=h}
+function toggleDE(d){ME.de[d]=!ME.de[d];const i=ME.plan.days.findIndex(x=>x.date===d);seed=hash(d+Date.now());ME.plan.days[i]=buildDay(d,[]);save();render()}
+function reroll(d,i){const day=ME.plan.days.find(x=>x.date===d),m=day.meals[i];seed=hash(d+i+Date.now());
+ const nm=pickMeal(m.slot==='x'?'s':m.slot,day.de,new Set(day.meals.map(x=>x.id)));if(nm){m.id=nm.id;fitDay(day);save();render()}}
+
+// ===== מסך: קניות =====
+const GROUP=k=>{const t=FOODS[k].t;if(t.includes('meat')||t.includes('fish')||t.includes('egg')||k==='tofu')return'🥩 חלבון';if(t.includes('dairy'))return'🥛 חלב וגבינות';
+ if(['oats','rice','quinoa','bulgur','buckwheat','pasta','bread','pita','tortilla','ricecake','lentil','chickpea','edamame'].includes(k))return'🌾 דגנים, לחם וקטניות';
+ if(['banana','apple','orange','clementine','kiwi','grapefruit','berries','dates','lemon','avocado'].includes(k))return'🍎 פירות';
+ if(['tomato','cucumber','pepper','onion','carrot','broccoli','zucchini','mushroom','lettuce','spinach','cabbage','gbeans','crushed','sweetp','potato'].includes(k))return'🥦 ירקות';return'🫒 שונות'};
+function weekList(de){const t=TODAY(),e=addDays(t,6),m={};
+ ME.plan.days.filter(d=>!!d.de===!!de&&d.date>=t&&d.date<=e).forEach(d=>d.meals.forEach(x=>mealById(x.id).i.forEach(([k,g])=>{m[k]=(m[k]||0)+g*x.f})));
+ return Object.entries(m).map(([k,g])=>({k,g}))}
+function vShop(){const L=weekList(false).filter(x=>FOODS[x.k].q),DEL=weekList(true);const groups={};
+ L.forEach(x=>{(groups[GROUP(x.k)]=groups[GROUP(x.k)]||[]).push(x)});
+ let h=`<div class="card"><h2>🛒 הסל ל-7 הימים הקרובים</h2><p class="muted small">כל המוצרים מהתפריט ל-7 הימים הקרובים (בלי ימי גרמניה). הציון הוא ציון אישי: חלבון, סיבים, סוכר, נתרן ושומן, מותאם לבדיקות ולמטרה.</p>
+ <div class="grid2"><button class="btn" id="prBtn" onclick="showPrices()">${CART?'🔄 רענן מחירים':'₪ בדוק מחירים'}</button><button class="btn pri" onclick="toCart()">📤 שלח לסל החכם</button></div>
+ <p class="tiny" id="cartMsg">${CART?`מחירים מעודכנים: ${esc(CART.today)} · אזור ${esc(CART.region)}`:'המחירים מגיעים מסל הקניות החכם (הורדה של כ-10MB בפעם הראשונה).'}</p></div>`;
+ Object.entries(groups).forEach(([g,xs])=>{h+=`<div class="card"><h2>${g}</h2>${xs.sort((a,b)=>foodScore(b.k).s-foodScore(a.k).s).map(x=>{const f=FOODS[x.k],S=foodScore(x.k);let pr='';
+  if(CART){const p=cartMatch(f.q);const c=p&&cheapest(p);if(c)pr=`<div class="price">${nis(c.v)}<small>${esc(c.n)}</small></div>`}
+  return `<div class="prod" onclick="whySheet('${x.k}')">${scoreEl(S.s)}<div class="grow"><div class="t">${esc(f.n)}</div><div class="tiny">${amountTxt(x.k,x.g)}${S.why[0]?' · '+esc(S.why[0]):''}</div></div>${pr}</div>`}).join('')}</div>`});
+ if(DEL.length)h+=`<div class="card"><h2>🇩🇪 לקנות בגרמניה</h2>${DEL.map(x=>`<div class="kv"><span>${esc(FOODS[x.k].n)}</span><span class="muted">${amountTxt(x.k,x.g)}</span></div>`).join('')}</div>`;
+ h+=`<div class="card"><h2>🏷️ ציון למוצר מהמדף</h2><p class="muted small">צלם את טבלת הערכים התזונתיים של מוצר כלשהו, ותקבל ציון אישי.</p><button class="btn full" onclick="labelSheet()">📷 צלם תווית</button></div>`;
+ $('view').innerHTML=h}
+async function showPrices(){$('cartMsg').innerHTML='<span class="spin"></span> טוען מחירים…';try{await loadCart();render()}catch(e){$('cartMsg').textContent='⚠️ '+e.message}}
+async function toCart(){const L=weekList(false).filter(x=>FOODS[x.k].q);$('cartMsg').innerHTML='<span class="spin"></span> מתאים מוצרים…';
+ try{const{n,miss}=await sendToCart(L);$('cartMsg').textContent=`נוספו ${n} מוצרים לסל.${miss.length?' לא נמצאו: '+miss.join(', '):''}`;
+  if(confirm(`נוספו ${n} מוצרים לרשימה בסל הקניות החכם. לפתוח אותו עכשיו?`))location.href=cartBase()}catch(e){$('cartMsg').textContent='⚠️ '+e.message}}
+function whySheet(k){const f=FOODS[k],S=foodScore(k),v=f.v;openSheet(`<h2>${esc(f.n)}</h2><div class="row" style="margin:10px 0">${scoreEl(S.s)}<div class="grow muted small">${S.why.length?S.why.map(esc).join(' · '):'מאוזן'}</div></div>
+ ${[['קלוריות',v[0]],['חלבון',v[1]+' ג׳'],['פחמימות',v[2]+' ג׳'],['שומן',v[3]+' ג׳'],['סיבים',v[4]+' ג׳'],['סוכר',v[5]+' ג׳'],['נתרן',v[6]+' מ"ג']].map(([a,b])=>`<div class="kv"><span>${a}</span><b>${b}</b></div>`).join('')}<p class="tiny">ל-100 גרם. ערכים משוערים.</p>`)}
+const LABEL={type:'object',additionalProperties:false,required:['name','kcal','protein','carbs','fat','fiber','sugar','sodium','satfat'],properties:{name:{type:'string'},kcal:{type:'number'},protein:{type:'number'},carbs:{type:'number'},fat:{type:'number'},fiber:{type:'number'},sugar:{type:'number'},sodium:{type:'number'},satfat:{type:'number'}}};
+function labelSheet(){openSheet(`<h2>🏷️ ציון למוצר</h2><p class="muted">צלם את טבלת הערכים התזונתיים (ל-100 גרם).</p><div class="grid2"><button class="btn pri" onclick="pickPhoto(labelGo)">📷 מצלמה</button><button class="btn" onclick="pickPhoto(labelGo,1)">🖼️ מהגלריה</button></div><div id="lblOut"></div>`)}
+async function labelGo(file){const o=$('lblOut');o.innerHTML='<p><span class="spin"></span> קורא את התווית…</p>';
+ try{const d=await shrink(file,1600);const x=await claude([img(d),{type:'text',text:'קרא את טבלת הערכים התזונתיים ל-100 גרם (או 100 מ"ל). name: שם המוצר אם רואים, אחרת סוג המוצר. sodium במיליגרם. ערך שלא מופיע = 0.'}],LABEL,'אתה קורא תוויות מזון במדויק.');
+  const S=score([x.kcal,x.protein,x.carbs,x.fat,x.fiber,x.sugar,x.sodium,x.satfat],x.sugar>20?['gi']:[],x.name);
+  o.innerHTML=`<div class="card"><div class="row">${scoreEl(S.s)}<div class="grow"><b>${esc(x.name)}</b><div class="small muted">${S.why.map(esc).join(' · ')||'מאוזן'}</div></div></div>
+  <div class="kv"><span>קלוריות</span><b>${x.kcal}</b></div><div class="kv"><span>חלבון</span><b>${x.protein} ג׳</b></div><div class="kv"><span>סוכר</span><b>${x.sugar} ג׳</b></div><div class="kv"><span>נתרן</span><b>${x.sodium} מ"ג</b></div></div>`}catch(e){o.innerHTML=`<div class="note">⚠️ ${esc(e.message)}</div>`}}
+
+// ===== מסך: מדדים =====
+function vMetrics(){let h=`<div class="seg" style="margin-top:10px"><button aria-pressed="${mtab==='labs'}" onclick="mtab='labs';render()">🩸 בדיקות</button><button aria-pressed="${mtab==='w'}" onclick="mtab='w';render()">⚖️ משקל ומעקב</button><button aria-pressed="${mtab==='n'}" onclick="mtab='n';render()">🩺 הערות</button></div>`;
+ if(mtab==='labs'){const L=latest(),all=Object.values(L);const ld=lastLabDate();
+  h+=`<div class="card"><h2>🩸 הבדיקות שלי</h2>${ld?`<p class="muted small">עדכון אחרון: ${fmtD(ld)}.${ld.slice(0,4)} · ${all.filter(e=>stOf(e)!=='ok').length} ערכים מחוץ לטווח</p>`:'<p class="muted">עוד אין בדיקות.</p>'}
+  <div class="grid2"><button class="btn pri" onclick="labPhotoSheet()">📷 צלם בדיקה</button><button class="btn" onclick="labManualSheet()">✍️ הזנה ידנית</button></div></div>`;
+  const order=['סוכר','שומנים','הורמונים','ויטמינים','דם','כבד','כליות','מלחים','חלבון','דלקת','ספירת דם','אחר'],G={};
+  all.forEach(e=>{const g=labDef(e.k)?.g||e.g||'אחר';(G[g]=G[g]||[]).push(e)});
+  order.filter(g=>G[g]).forEach(g=>{const rk={hi:0,lo:0,bd:1,ok:2},xs=G[g].sort((a,b)=>rk[stOf(a)]-rk[stOf(b)]);
+   const bad=xs.filter(e=>stOf(e)!=='ok').length;
+   h+=bad?`<div class="card"><h2>${g} <span class="act st hi">${bad} לבדיקה</span></h2>${xs.map(labEl).join('')}</div>`
+    :`<div class="card"><details class="more"><summary><h2 style="margin:0">${g} <span class="act st ok">הכל תקין · ${xs.length}</span></h2></summary>${xs.map(labEl).join('')}</details></div>`})}
+ else if(mtab==='w')h+=vWeight();
+ else{const N=notes();h+=`<div class="card"><h2>🩺 הערות אישיות</h2>${N.length?N.map(noteEl).join(''):'<p class="muted">אין הערות מיוחדות.</p>'}</div>`;
+  const T=targets();h+=`<div class="card"><h2>🧮 איך חושב היעד</h2>
+  <div class="kv"><span>שריפה במנוחה (${+P().fat>0?'Katch-McArdle':'Mifflin-St Jeor'})</span><b>${T.bmr}</b></div>
+  <div class="kv"><span>עם פעילות יומיומית (×${P().act})</span><b>${T.base}</b></div>
+  <div class="kv"><span>${T.def>=0?'גירעון':'עודף'} לפי המטרה</span><b>${Math.abs(T.def)}</b></div>
+  <div class="kv"><span>כיוונון מהמעקב השבועי</span><b>${ME.adj||0}</b></div>
+  <div class="kv"><span>אימון היום (85%)</span><b>${r(T.ex*.85)}</b></div>
+  <div class="kv"><span>יעד היום</span><b>${T.kcal}</b></div>
+  <div class="kv"><span>חלבון</span><b>${T.protein} ג׳</b></div><div class="kv"><span>שומן / פחמימות</span><b>${T.fat} / ${T.carbs} ג׳</b></div>${T.ckd?'<div class="note medn">יעד החלבון הוגבל בגלל תפקוד הכליות. '+MD+'</div>':''}</div>`}
+ $('view').innerHTML=h}
+function labEl(e){const R=rangeOf(e),s=stOf(e),d=labDef(e.k);let pos=50;
+ if(R.lo!=null&&R.hi!=null&&R.hi>R.lo&&R.hi<1e4)pos=18+(e.v-R.lo)/(R.hi-R.lo)*64;else if(R.hi!=null)pos=e.v>R.hi?90:40;pos=Math.max(3,Math.min(97,pos));
+ const hist=ME.labs.map(t=>({d:t.date,e:t.tests.find(x=>(x.k||x.n)===(e.k||e.n))})).filter(x=>x.e).sort((a,b)=>a.d<b.d?-1:1);
+ const lbl={ok:'תקין',hi:'גבוה',lo:'נמוך',bd:'גבולי'}[s];
+ return `<div class="lab"><div class="row"><div class="grow"><b>${esc(d?.n||e.n)}</b><div class="tiny">${R.lo!=null?R.lo:''}${R.lo!=null&&R.hi!=null&&R.hi<1e4?' - ':''}${R.hi!=null&&R.hi<1e4?R.hi:''} ${esc(e.u||d?.u||'')}</div></div>
+ <span class="val">${e.v}</span> <span class="st ${s}">${lbl}</span></div>${R.lo!=null||R.hi!=null?`<div class="rng"><i style="right:${pos}%"></i></div>`:''}
+ ${hist.length>1?`<div class="tiny">מגמה: ${hist.map(x=>`${fmtD(x.d)}: <b>${x.e.v}</b>`).join(' ← ')}</div>`:''}
+ ${s!=='ok'&&d?`<div class="small muted" style="margin-top:4px">${esc(+e.v>R.hi?d.hiT||'':d.loT||'')} ${(d.hiT||d.loT)?MD:''}</div>`:''}</div>`}
+const LABSCH={type:'object',additionalProperties:false,required:['date','tests'],properties:{date:{type:'string'},tests:{type:'array',items:{type:'object',additionalProperties:false,required:['key','name','value','unit','lo','hi'],properties:{key:{type:'string'},name:{type:'string'},value:{type:'number'},unit:{type:'string'},lo:{type:['number','null']},hi:{type:['number','null']}}}}}};
+function labPhotoSheet(){openSheet(`<h2>📷 צילום בדיקות דם</h2><p class="muted">צלם כל עמוד בנפרד, ישר ובאור טוב. Claude יקרא את הערכים ואת טווחי הייחוס. לפני השמירה תוכל לבדוק אותם.</p><div class="grid2"><button class="btn pri" onclick="pickPhoto(labGo)">📷 מצלמה</button><button class="btn" onclick="pickPhoto(labGo,1)">🖼️ מהגלריה</button></div><div id="labOut"></div>`)}
+let labRes=null;
+async function labGo(file){const o=$('labOut');o.innerHTML='<p><span class="spin"></span> קורא את הבדיקות…</p>';
+ try{const d=await shrink(file,2000);labRes=await claude([img(d),{type:'text',text:`קרא את כל תוצאות הבדיקות בעמוד. date: תאריך הבדיקה YYYY-MM-DD. לכל בדיקה: key אחד מהרשימה אם מתאים (${LABS.map(l=>l.k+'='+l.a[0]).join(', ')}), אחרת "other". name: שם הבדיקה כמו שכתוב. value: מספר. unit: היחידה. lo/hi: טווח הייחוס שמודפס (null אם אין). אם היחידה שונה מהיחידה הרגילה (${LABS.map(l=>l.k+':'+l.u).join(', ')}), המר את הערך ואת הטווח ליחידה הרגילה.`}],LABSCH,'אתה קורא דוחות מעבדה במדויק. לא ממציא ערכים.');
+  o.innerHTML=`<div class="card">${labRes.tests.map(t=>`<div class="kv"><span>${esc(t.name)}</span><b>${t.value} <span class="tiny">${esc(t.unit)}</span></b></div>`).join('')}</div><button class="btn pri full" onclick="labSave()">שמור ${labRes.tests.length} בדיקות</button>`}catch(e){o.innerHTML=`<div class="note">⚠️ ${esc(e.message)}</div>`}}
+function addLabs(date,tests){let t=ME.labs.find(x=>x.date===date);if(!t){t={date,tests:[]};ME.labs.push(t)}
+ tests.forEach(n=>{const id=n.k||n.n;t.tests=t.tests.filter(x=>(x.k||x.n)!==id);t.tests.push(n)});save()}
+function labSave(){const R=labRes;addLabs(/^\d{4}-\d\d-\d\d$/.test(R.date)?R.date:TODAY(),R.tests.map(t=>({k:t.key!=='other'&&labDef(t.key)?t.key:undefined,n:t.name,v:t.value,u:t.unit,lo:t.lo??undefined,hi:t.hi??undefined})));
+ closeSheet();ME.plan.days.forEach(fitDay);render();toast('הבדיקות נשמרו')}
+function labManualSheet(){openSheet(`<h2>✍️ הזנת בדיקה</h2><label class="f"><span>בדיקה</span><select class="in" id="lK">${LABS.map(l=>`<option value="${l.k}">${esc(l.n)} (${l.u})</option>`).join('')}</select></label>
+ <div class="grid2"><label class="f"><span>ערך</span><input class="in" id="lV" type="number" step="any" inputmode="decimal"></label><label class="f"><span>תאריך</span><input class="in" id="lD" type="date" value="${TODAY()}"></label></div>
+ <button class="btn pri full" onclick="if(+$('lV').value||$('lV').value==='0'){addLabs($('lD').value,[{k:$('lK').value,v:+$('lV').value}]);closeSheet();render()}">שמור</button>`)}
+
+// משקל ומעקב שבועי
+function vWeight(){const W=[...ME.weights].sort((a,b)=>a.date<b.date?-1:1),p=P();let h=`<div class="card"><h2>⚖️ משקל <button class="btn sm act" onclick="weighSheet()">+ שקילה</button></h2>`;
+ if(W.length){const last=W[W.length-1],first=W[0],ch=r(last.kg-first.kg,1);
+  h+=`<div class="row"><div class="grow"><div class="bignum">${last.kg}</div><div class="muted small">ק"ג · ${ch<=0?'ירידה':'עלייה'} של ${Math.abs(ch)} מאז ${fmtD(first.date)}</div></div>${+p.goalW?`<div class="price">${p.goalW} ק"ג<small>יעד · עוד ${r(Math.abs(last.kg-p.goalW),1)}</small></div>`:''}</div>${chart(W,+p.goalW)}`}
+ else h+='<p class="muted">עוד אין שקילות.</p>';
+ h+=`</div><div class="card"><h2>📅 מעקב שבועי</h2><p class="muted small">פעם בשבוע: שקילה, אנרגיה ורעב. האפליקציה בודקת את קצב השינוי ומכווננת את היעד היומי.</p><button class="btn pri full" onclick="checkinSheet()">מעקב עכשיו</button>
+ ${ME.checkins.slice(-6).reverse().map(c=>`<div class="note small"><b>${fmtD(c.date)} · ${c.kg} ק"ג</b>${esc(c.msg)}</div>`).join('')}</div>`;return h}
+function chart(W,goal){const w=320,hh=140,pad=14,xs=W.map(x=>new Date(x.date).getTime()),ys=W.map(x=>x.kg).concat(goal?[goal]:[]);
+ const x0=Math.min(...xs),x1=Math.max(...xs)||x0+1,y0=Math.min(...ys)-.5,y1=Math.max(...ys)+.5;
+ const X=t=>w-pad-(t-x0)/((x1-x0)||1)*(w-2*pad),Y=v=>pad+(y1-v)/(y1-y0)*(hh-2*pad);
+ const pts=W.map(x=>`${X(new Date(x.date).getTime())},${Y(x.kg)}`).join(' ');
+ return `<svg class="spark" viewBox="0 0 ${w} ${hh}">${goal?`<line x1="${pad}" x2="${w-pad}" y1="${Y(goal)}" y2="${Y(goal)}" stroke="var(--acc2)" stroke-dasharray="5 5" opacity=".7"/><text x="${pad}" y="${Y(goal)-5}" fill="var(--acc2)" font-size="11">יעד</text>`:''}
+ <polyline points="${pts}" fill="none" stroke="url(#g2)" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/><defs><linearGradient id="g2"><stop offset="0" stop-color="var(--acc)"/><stop offset="1" stop-color="var(--acc2)"/></linearGradient></defs>
+ ${W.map(x=>`<circle cx="${X(new Date(x.date).getTime())}" cy="${Y(x.kg)}" r="4" fill="var(--bg2)" stroke="var(--acc2)" stroke-width="2.5"/>`).join('')}</svg>`}
+function weighSheet(){openSheet(`<h2>⚖️ שקילה</h2><p class="muted small">הכי מדויק: בבוקר, אחרי שירותים, לפני אוכל.</p><div class="grid2"><label class="f"><span>משקל (ק"ג)</span><input class="in" id="wK" type="number" step="0.1" inputmode="decimal" value="${P().w||''}"></label><label class="f"><span>אחוז שומן (אם יש)</span><input class="in" id="wF" type="number" step="0.1" inputmode="decimal"></label></div><button class="btn pri full" onclick="addWeight(+$('wK').value,+$('wF').value);closeSheet();render()">שמור</button>`)}
+function addWeight(kg,fat){if(!kg)return;const d=TODAY();ME.weights=ME.weights.filter(x=>x.date!==d);ME.weights.push({date:d,kg,fat:fat||undefined});P().w=kg;if(fat)P().fat=fat;ME.plan.days.forEach(fitDay);save()}
+function checkinSheet(){openSheet(`<h2>📅 מעקב שבועי</h2><label class="f"><span>משקל היום (ק"ג)</span><input class="in" id="cK" type="number" step="0.1" inputmode="decimal" value="${P().w||''}"></label>
+ <label class="f"><span>אנרגיה השבוע: <b id="cEv">3</b>/5</span><input type="range" id="cE" min="1" max="5" value="3" oninput="$('cEv').textContent=this.value"></label>
+ <label class="f"><span>רעב השבוע: <b id="cHv">3</b>/5</span><input type="range" id="cH" min="1" max="5" value="3" oninput="$('cHv').textContent=this.value"></label>
+ <label class="f"><span>כמה מהתפריט הצלחת לעשות?</span><select class="in" id="cA"><option value="1">כמעט הכל</option><option value=".7" selected>רוב הזמן</option><option value=".4">חלק</option><option value=".1">כמעט כלום</option></select></label>
+ <button class="btn pri full" onclick="doCheckin()">חשב כיוונון</button>`)}
+function doCheckin(){const kg=+$('cK').value,en=+$('cE').value,hu=+$('cH').value,ad=+$('cA').value,p=P();if(!kg){toast('צריך משקל');return}
+ const prev=[...ME.weights].filter(x=>x.date<addDays(TODAY(),-5)).sort((a,b)=>a.date<b.date?1:-1)[0];addWeight(kg);
+ let d=0,msg='';const exp=+p.rate||.4;
+ if(!prev)msg='זו השקילה הראשונה. בשבוע הבא כבר יהיה אפשר לבדוק את הקצב.';
+ else{const days=Math.max(1,(new Date(TODAY())-new Date(prev.date))/864e5),wk=(prev.kg-kg)/days*7;
+  if(ad<.5)msg=`הירידה השבוע: ${r(wk,2)} ק"ג. לא משנים יעד כשרוב התפריט לא בוצע: קודם ננסה לעמוד בו.`;
+  else if(p.goal==='lose'){if(wk<exp*.35){d=-120;msg=`ירדת ${r(wk,2)} ק"ג בשבוע, פחות מהמתוכנן (${exp}). מורידים 120 קלוריות ביום.`}
+   else if(wk>Math.max(1,kg*.01)||(wk>exp*1.6&&(en<=2||hu>=4))){d=+120;msg=`ירדת ${r(wk,2)} ק"ג בשבוע, מהר מדי${en<=2?' ועם מעט אנרגיה':''}. מוסיפים 120 קלוריות כדי לשמור על השריר.`}
+   else msg=`ירדת ${r(wk,2)} ק"ג בשבוע: בדיוק בקצב. ממשיכים ככה 👏`}
+  else if(p.goal==='gain'){const g=-wk;if(g<.1){d=120;msg='העלייה איטית: מוסיפים 120 קלוריות.'}else if(g>.5){d=-100;msg='העלייה מהירה מדי: מורידים 100 קלוריות.'}else msg='עלייה בקצב טוב.'}
+  else{if(Math.abs(wk)>.3){d=wk>0?100:-100;msg='המשקל זז: מכווננים ב-100 קלוריות כדי לשמור עליו יציב.'}else msg='המשקל יציב 👍'}
+  if(hu>=4&&!d)msg+=' רעב גבוה: כדאי להוסיף ירקות, חלבון ושתייה לכל ארוחה.'}
+ ME.adj=Math.max(-500,Math.min(500,(ME.adj||0)+d));ME.checkins.push({date:TODAY(),kg,en,hu,ad,d,msg});ME.plan.days.forEach(fitDay);save();
+ openSheet(`<h2>תוצאה</h2><div class="note">${esc(msg)}</div><div class="kv"><span>יעד יומי חדש (יום מנוחה)</span><b>${targets(addDays(TODAY(),1)).kcal}</b></div><button class="btn pri full" onclick="closeSheet();render()">סגור</button>`)}
+
+// ===== מסך: פרופיל =====
+function vProfile(){const p=P(),T=targets();const chips=(arr,opts,field)=>Object.entries(opts).map(([k,n])=>`<button class="chip" aria-pressed="${arr.includes(k)}" onclick="tog('${field}','${k}')">${esc(n)}</button>`).join('');
+ const tagList=(field,ph)=>`<div>${(p[field]||[]).map((w,i)=>`<span class="chip">${esc(w)} <button class="x" onclick="P().${field}.splice(${i},1);save();render()" aria-label="הסר">✕</button></span>`).join('')}</div><div class="row" style="margin-top:6px"><input class="in grow" id="add_${field}" placeholder="${ph}" onkeydown="if(event.key==='Enter')addTag('${field}')"><button class="btn sm" onclick="addTag('${field}')">הוסף</button></div>`;
+ const inp=(f,l,t='number',x='')=>`<label class="f"><span>${l}</span><input class="in" type="${t}" ${t==='number'?'inputmode="decimal" step="any"':''} value="${esc(p[f]??'')}" onchange="setP('${f}',this.value${t==='number'?',1':''})" ${x}></label>`;
+ let h=T?`<div class="card"><h2>🎯 היעד היומי</h2><div class="grid3" style="text-align:center"><div><div class="bignum" style="font-size:30px">${targets(nextRest()).kcal}</div><div class="tiny">קל׳ ביום מנוחה</div></div><div><div class="bignum" style="font-size:30px">${T.protein}</div><div class="tiny">ג׳ חלבון</div></div><div><div class="bignum" style="font-size:30px">${T.bmr}</div><div class="tiny">שריפה במנוחה</div></div></div>${p.goalW&&p.w?`<p class="small muted" style="text-align:center;margin:10px 0 0">${p.w} ← ${p.goalW} ק"ג · בקצב של ${p.rate} ק"ג בשבוע, בערך ${Math.ceil(Math.abs(p.w-p.goalW)/(+p.rate||.4))} שבועות</p>`:''}</div>`:'';
+ h+=`<div class="card"><h2>👤 פרטים</h2>${inp('name','שם','text')}
+ <div class="seg">${[['f','אישה'],['m','גבר']].map(([k,n])=>`<button aria-pressed="${p.sex===k}" onclick="setP('sex','${k}')">${n}</button>`).join('')}</div>
+ <div class="grid3">${inp('age','גיל')}${inp('h','גובה (ס"מ)')}${inp('w','משקל (ק"ג)')}</div>
+ <div class="grid2">${inp('fat','אחוז שומן (אם ידוע)')}${inp('sleep','שעות שינה בלילה')}</div>
+ ${!+p.fat&&+p.w&&+p.h&&+p.age?`<p class="tiny">הערכה גסה לפי BMI: כ-${r(1.2*p.w/((p.h/100)**2)+.23*p.age-(p.sex==='m'?16.2:5.4))}% שומן. למדידה מדויקת: משקל עם מד שומן או DEXA.</p>`:''}
+ <label class="f"><span>פעילות ביום-יום (בלי האימונים)</span><select class="in" onchange="setP('act',this.value,1)">${[[1.2,'רוב היום בישיבה'],[1.3,'ישיבה עם קצת הליכה'],[1.45,'הרבה בתנועה / עמידה'],[1.6,'עבודה פיזית']].map(([v,n])=>`<option value="${v}" ${+p.act===v?'selected':''}>${n}</option>`).join('')}</select></label></div>`;
+ h+=`<div class="card"><h2>🎯 מטרה</h2><div class="seg">${[['lose','לרדת'],['recomp','לחטב'],['maintain','לשמור'],['gain','לעלות']].map(([k,n])=>`<button aria-pressed="${p.goal===k}" onclick="setP('goal','${k}')">${n}</button>`).join('')}</div>
+ <div class="grid2">${inp('goalW','משקל יעד (ק"ג)')}<label class="f"><span>קצב בשבוע</span><select class="in" onchange="setP('rate',this.value,1)">${[.25,.4,.5,.75].map(v=>`<option value="${v}" ${+p.rate===v?'selected':''}>${v} ק"ג</option>`).join('')}</select></label></div></div>`;
+ h+=`<div class="card"><h2>🏋️ אימונים קבועים <button class="btn sm act" onclick="workoutSheet('sched')">+ הוסף</button></h2>${(p.sched||[]).map((s,i)=>{const X=WORKOUTS[s.type],b=burn(s,+p.w||70);return `<div class="kv"><span>${X[1]} ${X[0]} · ${s.km?s.km+' ק"מ':s.min+' דק׳'} · ${INTENS[s.int]}<br><span class="tiny">${s.days.map(d=>DN[d]).join(' ')} · ${b.gross} קל׳</span></span><button class="btn sm" onclick="P().sched.splice(${i},1);ME.plan.days.forEach(fitDay);save();render()">✕</button></div>`}).join('')||'<p class="muted small">עוד אין.</p>'}</div>`;
+ h+=`<div class="card"><h2>🍴 אוכל</h2><h3>אוהב/ת</h3>${tagList('likes','למשל: סלמון, חומוס')}<h3>לא אוכל/ת</h3>${tagList('dislikes','למשל: פטריות, טונה')}
+ <h3>אלרגיות / רגישויות</h3><div>${chips(p.allergy||[],ALLERGY,'allergy')}</div>
+ <label class="f"><span>סגנון תזונה</span><select class="in" onchange="setP('diet',this.value)">${[['all','הכל'],['pesc','בלי בשר (דגים כן)'],['veg','צמחוני'],['vegan','טבעוני']].map(([k,n])=>`<option value="${k}" ${p.diet===k?'selected':''}>${n}</option>`).join('')}</select></label></div>`;
+ h+=`<div class="card"><h2>🩺 בריאות ${MD}</h2><h3>אבחנות</h3><div>${chips(p.diag||[],Object.fromEntries(Object.entries(DIAG).map(([k,d])=>[k,d.n])),'diag')}</div>
+ <h3>תרופות ותוספים</h3>${tagList('meds','שם התרופה + מינון')}
+ ${medHits().length?`<p class="tiny">זוהו: ${medHits().map(m=>esc(m.n)).join(', ')}</p>`:''}</div>`;
+ h+=`<div class="card"><h2>⚙️ הגדרות</h2><label class="f"><span>מפתח Claude (לצילום צלחת, בדיקות ותוויות). זה אותו מפתח של סל הקניות החכם, ונשמר רק בטלפון.</span><input class="in" type="password" id="kIn" value="${esc(KEY())}" placeholder="sk-ant-…" onchange="localStorage.setItem('sc2-ai',this.value.trim());toast('המפתח נשמר')"></label>
+ <div class="grid2"><button class="btn" onclick="exportData()">💾 גיבוי לקובץ</button><button class="btn" onclick="$('impFile').click()">📂 טעינת קובץ</button></div>
+ <button class="btn full" style="margin-top:10px" onclick="peopleSheet()">👥 החלפת אדם / הוספה</button></div>`;
+ $('view').innerHTML=h}
+function nextRest(){for(let i=0;i<7;i++){const d=addDays(TODAY(),i);if(!dayWorkouts(d).length)return d}return TODAY()}
+function setP(f,v,num){P()[f]=num?(v===''?'':+v):v;if(f==='w'&&+v){ME.weights=ME.weights.filter(x=>x.date!==TODAY());ME.weights.push({date:TODAY(),kg:+v})}
+ if(ME.plan)ME.plan.days.forEach(fitDay);save();render()}
+function tog(f,k){const a=P()[f]=P()[f]||[];const i=a.indexOf(k);i<0?a.push(k):a.splice(i,1);ME.plan=null;save();render()}
+function addTag(f){const el=$('add_'+f),v=el.value.trim();if(!v)return;(P()[f]=P()[f]||[]).push(v);if(f!=='meds')ME.plan=null;save();render()}
+
+// ===== אנשים, גיבוי וטעינה =====
+function peopleSheet(){openSheet(`<h2>👥 מי משתמש עכשיו?</h2>${Object.entries(DB.people).map(([id,x])=>`<div class="kv"><button class="btn ${id===DB.cur?'pri':''} grow" style="justify-content:flex-start" onclick="switchTo('${id}')">${id===DB.cur?'✓ ':''}${esc(x.profile.name||'בלי שם')}</button>${Object.keys(DB.people).length>1?`<button class="btn sm" onclick="delPerson('${id}')">🗑️</button>`:''}</div>`).join('')}
+ <button class="btn full" style="margin-top:10px" onclick="newPerson()">+ אדם חדש</button><button class="btn full" style="margin-top:10px" onclick="$('impFile').click()">📂 טעינת תיק מקובץ</button>`)}
+function switchTo(id){DB.cur=id;ME=DB.people[id];save();closeSheet();go('today')}
+function newPerson(){const id='p'+Date.now();DB.people[id]=blank();switchTo(id);go('profile')}
+function delPerson(id){if(!confirm('למחוק את כל הנתונים של '+(DB.people[id].profile.name||'האדם הזה')+'?'))return;delete DB.people[id];if(DB.cur===id)DB.cur=Object.keys(DB.people)[0];ME=DB.people[DB.cur];save();closeSheet();render()}
+function exportData(){const b=new Blob([JSON.stringify({diet1:1,person:ME},null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=`diet-${P().name||'backup'}-${TODAY()}.json`;a.click()}
+$('impFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const j=JSON.parse(await f.text());const per=j.person||j;if(!per.profile)throw 0;
+ const x=Object.assign(blank(),per);x.profile=Object.assign(blank().profile,per.profile);const id='p'+Date.now();
+ const same=Object.entries(DB.people).find(([,v])=>v.profile.name&&v.profile.name===x.profile.name);
+ if(same&&confirm(`כבר יש תיק של ${x.profile.name}. להחליף אותו בקובץ?`)){DB.people[same[0]]=x;DB.cur=same[0]}else{DB.people[id]=x;DB.cur=id}
+ const only=DB.people.me;if(only&&!bmr(only.profile)&&DB.cur!=='me')delete DB.people.me;
+ ME=DB.people[DB.cur];save();closeSheet();go('today');toast('התיק של '+(x.profile.name||'')+' נטען')}catch(err){toast('הקובץ לא תקין')}};
+
+go('today');
