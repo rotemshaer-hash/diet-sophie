@@ -26,8 +26,8 @@ console.log(`שומן רווי מהקלוריות: חציון ${(q(stat.sat,.5)*
 console.log(`חלבון בארוחה עיקרית: אחוזון 5: ${q(stat.pm.filter(x=>x<99),.05).toFixed(0)} ג׳, חציון ${q(stat.pm.filter(x=>x<99),.5).toFixed(0)} ג׳`);
 console.log(`סיבים ל-1,000 קק"ל: חציון ${q(stat.fib,.5).toFixed(0)} ג׳`);
 // אנרגיה
-const sofi={sex:'f',age:40,h:157,w:66};ok(Math.abs(ENG.bmr(sofi)-1280.25)<.01,'Mifflin');
-ok(Math.abs(ENG.bmr({...sofi,fat:36})-(370+21.6*66*.64))<.01,'Katch');
+const ref={sex:'f',age:40,h:157,w:66};ok(Math.abs(ENG.bmr(ref)-1280.25)<.01,'Mifflin');
+ok(Math.abs(ENG.bmr({...ref,fat:36})-(370+21.6*66*.64))<.01,'Katch');
 ok(ENG.burn({type:'run',km:3.46,int:0,kcal:187,total:223},66).net===187,'שעון');
 const cal=ENG.calib([{type:'run',km:3.46,min:26.2,kcal:187}]);ok(ENG.burn({type:'run',km:3.5,int:0},66,cal).net===189,'כיול: '+ENG.burn({type:'run',km:3.5,int:0},66,cal).net);
 ok(ENG.burn({type:'run',km:3.5,int:0},66).net===Math.round(.95*66*3.5),'מרחק');
