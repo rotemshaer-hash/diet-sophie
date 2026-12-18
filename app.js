@@ -326,9 +326,20 @@ function vShop(){const L=weekList().filter(x=>FOODS[x.k].q);const groups={};
  h+=`<div class="card"><h2>🏷️ ציון למוצר מהמדף</h2><p class="muted small">צלם את טבלת הערכים התזונתיים של מוצר כלשהו, ותקבל ציון אישי.</p><button class="btn full" onclick="labelSheet()">📷 צלם תווית</button></div>`;
  $('view').innerHTML=h}
 async function showPrices(){$('cartMsg').innerHTML='<span class="spin"></span> טוען מחירים…';try{await loadCart();render()}catch(e){$('cartMsg').textContent='⚠️ '+e.message}}
-async function toCart(){const L=weekList().filter(x=>FOODS[x.k].q);$('cartMsg').innerHTML='<span class="spin"></span> מתאים מוצרים…';
- try{const{n,miss}=await sendToCart(L);$('cartMsg').textContent=`נוספו ${n} מוצרים לסל.${miss.length?' לא נמצאו: '+miss.join(', '):''}`;
-  if(confirm(`נוספו ${n} מוצרים לרשימה בסל הקניות החכם. לפתוח אותו עכשיו?`))location.href=cartBase()}catch(e){$('cartMsg').textContent='⚠️ '+e.message}}
+// הרשימה כטקסט, בפורמט ש"הדבק רשימה" בסל הקניות החכם מבין: כמות ואז שם
+function cartLines(L){return L.map(({k,g})=>{const f=FOODS[k];let q=1;if(CART){const p=cartMatch(f.q);if(p)q=cartQty(k,g,p)}else if(!f.pack&&!f.u&&g>=700)q=Math.ceil(g/1000*2)/2;return `${q} ${f.q}`})}
+let cartTxt='';
+async function toCart(){const L=weekList().filter(x=>FOODS[x.k].q);$('cartMsg').innerHTML='<span class="spin"></span> מתאים מוצרים…';let res=null,err='';
+ try{res=await sendToCart(L)}catch(e){err=e.message}
+ cartTxt=cartLines(L).join('\n');$('cartMsg').textContent=res?`נוספו ${res.n} מוצרים לסל.${res.miss.length?' לא נמצאו: '+res.miss.join(', '):''}`:'⚠️ '+err;
+ openSheet(`<h2>🛒 שליחה לסל החכם</h2>
+ ${res?`<div class="note"><b>✅ ${res.n} מוצרים נוספו לרשימה בסל</b>${res.miss.length?'לא נמצאו במחירון: '+esc(res.miss.join(', '))+'.':'כל המוצרים נמצאו במחירון.'}</div>`:`<div class="note">⚠️ ${esc(err)} אפשר עדיין להעתיק את הרשימה.</div>`}
+ <a class="btn pri full" href="${cartBase()}">פתח את סל הקניות החכם</a>
+ <div class="note small" style="margin-top:12px"><b>הרשימה לא מופיעה בסל?</b>באייפון, כששתי האפליקציות שמורות במסך הבית, כל אחת שומרת מידע בנפרד. במקרה כזה: לחץ "העתק רשימה", פתח את הסל, לחץ שם "הדבק רשימה", הדבק, ואז "זהה מוצרים".</div>
+ <button class="btn full" onclick="copyCart()">📋 העתק רשימה (${L.length} מוצרים)</button>`)}
+function copyCart(){const ok=()=>toast('הרשימה הועתקה. עכשיו: הסל, "הדבק רשימה"');
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(cartTxt).then(ok,()=>fallbackCopy(ok));else fallbackCopy(ok)}
+function fallbackCopy(ok){const t=document.createElement('textarea');t.value=cartTxt;$('sheetBody').append(t);t.select();try{document.execCommand('copy');ok()}catch(e){toast('לא הצלחתי להעתיק')}t.remove()}
 function whySheet(k){const f=FOODS[k],S=foodScore(k),v=f.v;openSheet(`<h2>${esc(f.n)}</h2><div class="row" style="margin:10px 0">${scoreEl(S.s)}<div class="grow muted small">${S.why.length?S.why.map(esc).join(' · '):'מאוזן'}</div></div>
  ${[['קלוריות',v[0]],['חלבון',v[1]+' ג׳'],['פחמימות',v[2]+' ג׳'],['שומן',v[3]+' ג׳'],['סיבים',v[4]+' ג׳'],['סוכר',v[5]+' ג׳'],['נתרן',v[6]+' מ"ג']].map(([a,b])=>`<div class="kv"><span>${a}</span><b>${b}</b></div>`).join('')}<p class="tiny">ל-100 גרם. ערכים משוערים.</p>`)}
 const LABEL={type:'object',additionalProperties:false,required:['name','kcal','protein','carbs','fat','fiber','sugar','sodium','satfat'],properties:{name:{type:'string'},kcal:{type:'number'},protein:{type:'number'},carbs:{type:'number'},fat:{type:'number'},fiber:{type:'number'},sugar:{type:'number'},sodium:{type:'number'},satfat:{type:'number'}}};
@@ -424,7 +435,7 @@ function doCheckin(){const kg=+$('cK').value,en=+$('cE').value,hu=+$('cH').value
 function vProfile(){const p=P(),T=targets();const chips=(arr,opts,field)=>Object.entries(opts).map(([k,n])=>`<button class="chip" aria-pressed="${arr.includes(k)}" onclick="tog('${field}','${k}')">${esc(n)}</button>`).join('');
  const tagList=(field,ph)=>`<div>${(p[field]||[]).map((w,i)=>`<span class="chip">${esc(w)} <button class="x" onclick="P().${field}.splice(${i},1);save();render()" aria-label="הסר">✕</button></span>`).join('')}</div><div class="row" style="margin-top:6px"><input class="in grow" id="add_${field}" placeholder="${ph}" onkeydown="if(event.key==='Enter')addTag('${field}')"><button class="btn sm" onclick="addTag('${field}')">הוסף</button></div>`;
  const inp=(f,l,t='number',x='')=>`<label class="f"><span>${l}</span><input class="in" type="${t}" ${t==='number'?'inputmode="decimal" step="any"':''} value="${esc(p[f]??'')}" onchange="setP('${f}',this.value${t==='number'?',1':''})" ${x}></label>`;
- let h=T?`<div class="card"><h2>🎯 היעד היומי</h2><div class="grid3" style="text-align:center"><div><div class="bignum" style="font-size:30px">${targets(nextRest()).kcal}</div><div class="tiny">קל׳ ביום מנוחה</div></div><div><div class="bignum" style="font-size:30px">${T.protein}</div><div class="tiny">ג׳ חלבון</div></div><div><div class="bignum" style="font-size:30px">${T.bmr}</div><div class="tiny">שריפה במנוחה</div></div></div>${p.goalW&&p.w?`<p class="small muted" style="text-align:center;margin:10px 0 0">${p.w} ← ${p.goalW} ק"ג · בקצב של ${p.rate} ק"ג בשבוע, בערך ${Math.ceil(Math.abs(p.w-p.goalW)/(+p.rate||.4))} שבועות</p>`:''}</div>`:'';
+ let h=T?`<div class="card"><h2>🎯 היעד היומי</h2><div class="grid3" style="text-align:center"><div><div class="bignum" style="font-size:30px">${targets(nextRest()).kcal}</div><div class="tiny">קל׳ ביום מנוחה</div></div><div><div class="bignum" style="font-size:30px">${T.protein}</div><div class="tiny">ג׳ חלבון</div></div><div><div class="bignum" style="font-size:30px">${T.bmr}</div><div class="tiny">שריפה במנוחה</div></div></div>${p.goalW&&p.w?`<p class="small muted" style="text-align:center;margin:10px 0 0">${p.w} ← ${p.goalW} ק"ג · ${(()=>{const R=targets(nextRest()),gap=Math.abs(R.base-(R.kcal-R.ex*.85));if(p.goal!=='lose'&&p.goal!=='gain'||gap<50)return'';const wk=gap*7/7700;return `קצב צפוי: כ-${r(wk,2)} ק"ג בשבוע, בערך ${Math.ceil(Math.abs(p.w-p.goalW)/wk)} שבועות`})()}</p>`:''}</div>`:'';
  h+=`<div class="card"><h2>👤 פרטים</h2>${inp('name','שם','text')}
  <div class="seg">${[['f','אישה'],['m','גבר']].map(([k,n])=>`<button aria-pressed="${p.sex===k}" onclick="setP('sex','${k}')">${n}</button>`).join('')}</div>
  <div class="grid3">${inp('age','גיל')}${inp('h','גובה (ס"מ)')}${inp('w','משקל (ק"ג)')}</div>
