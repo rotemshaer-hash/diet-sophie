@@ -1,3 +1,4 @@
+const VER='18.12-7';
 'use strict';
 // ===== עזרים =====
 const $=id=>document.getElementById(id);
@@ -591,7 +592,7 @@ function vProfile(){const p=P(),T=targets();const chips=(arr,opts,field)=>Object
  ${medHits().length?`<p class="tiny">זוהו: ${medHits().map(m=>esc(m.n)).join(', ')}</p>`:''}</div>`;
  h+=`<div class="card"><h2>⚙️ הגדרות</h2><label class="f"><span>מפתח AI לצילום צלחת, בדיקות ותוויות: מפתח Claude (מתחיל ב-sk-ant-) או מפתח Gemini (מתחיל ב-AIza). נשמר רק בטלפון.</span><input class="in" type="password" id="kIn" value="${esc(KEY())}" placeholder="sk-ant-…" onchange="setKey(this.value)" onpaste="setTimeout(()=>setKey(this.value),50)" autocomplete="off"></label><p class="tiny" id="kMsg">${keyMsg(KEY())}</p>
  <div class="grid2"><button class="btn" onclick="exportData()">💾 גיבוי לקובץ</button><button class="btn" onclick="$('impFile').click()">📂 טעינת קובץ</button></div>
- <button class="btn full" style="margin-top:10px" onclick="peopleSheet()">👥 החלפת אדם / הוספה</button></div>`;
+ <button class="btn full" style="margin-top:10px" onclick="peopleSheet()">👥 החלפת אדם / הוספה</button><p class="tiny" style="text-align:center;margin:10px 0 0">גרסה ${VER} · <u onclick="location.reload()">רענון</u></p></div>`;
  $('view').innerHTML=h}
 function togWD(i){const p=P(),a=p.workDays||[0,1,2,3,4];p.workDays=a.includes(i)?a.filter(x=>x!==i):[...a,i];rebuildFrom();save();render()}
 function schedTime(i){const t=prompt('באיזו שעה האימון? למשל 18:30',P().sched[i].t||'');if(t==null)return;if(t&&ENG.T2M(t.trim())==null){toast('כתוב שעה כמו 18:30');return}P().sched[i].t=t.trim();resync();save();render()}
