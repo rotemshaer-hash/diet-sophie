@@ -17,6 +17,7 @@ const FOODS={
  egg:{n:'ביצים',v:[143,12.6,.7,9.5,0,.4,142,3.1],q:'ביצים',u:58,uName:'ביצה',pack:12,t:['egg']},
  cottage:{n:"קוטג' 5%",v:[96,11,1.5,5,0,1.5,380,3.2],q:"קוטג' 5%",t:['dairy']},
  white:{n:'גבינה לבנה 5%',v:[98,9.5,3.5,5,0,3.5,400,3.2],q:'גבינה לבנה 5%',t:['dairy']},
+ greek:{n:'יוגורט יווני',v:[75,9,4,2,0,4,45,1.3],q:'יוגורט יווני 2%',t:['dairy']},
  pyog:{n:'יוגורט חלבון',v:[60,10,4,.2,0,4,50,.1],q:'יוגורט חלבון',t:['dairy']},
  milk:{n:'חלב 1%',v:[42,3.4,4.9,1,0,4.9,44,.6],q:'חלב 1%',t:['dairy']},
  bulgar:{n:'גבינה בולגרית 5%',v:[100,14,1,5,0,1,1100,3.3],q:'גבינה בולגרית',t:['dairy','tyramine']},
@@ -73,7 +74,7 @@ gouda:{n:'גבינה צהובה 9%',v:[215,30,1,9,0,1,700,5.5],q:'גבינה צ�
 
 // אינדקס גליקמי (GI): כמה מהר הפחמימה במזון מעלה סוכר, 0-100. מקור: הטבלאות הבינלאומיות (Atkinson 2008, אוניברסיטת סידני). ברירת מחדל למה שלא מופיע: 35.
 const GI={oats:55,rice:58,quinoa:53,bulgur:48,buckwheat:50,pasta:45,bread:70,pita:62,tortilla:50,ricecake:82,sweetp:61,potato:78,lentil:30,chickpea:35,
- banana:51,apple:36,orange:43,clementine:45,kiwi:50,grapefruit:25,berries:40,dates:50,honey:60,milk:32,pyog:30,ppud:35,cottage:30,white:30,carrot:39,
+ banana:51,apple:36,orange:43,clementine:45,kiwi:50,grapefruit:25,berries:40,dates:50,honey:60,milk:32,pyog:30,greek:30,ppud:35,cottage:30,white:30,carrot:39,
  edamame:18,tofu:15,almond:15,walnut:15,pbutter:14,avocado:10,whey:30};
 // יחס משקל אחרי בישול למשקל לפני (המשקלים בתפריט הם תמיד לפני בישול)
 const COOK={rice:2.8,quinoa:2.7,bulgur:2.6,buckwheat:2.5,pasta:2.3,lentil:2.4,chicken:.75,pargit:.72,beef:.75,salmon:.82,tilapia:.8,denis:.8,sweetp:.9,potato:.95};
@@ -137,6 +138,9 @@ const MEALS=[
  {id:'buysand',n:'כריך מלחם מלא עם חזה עוף או טונה וירקות',e:'🥪',s:['l'],i:[['bread',75],['chicken',100],['lettuce',40],['tomato',80],['cucumber',80],['tahini',10]]},
  {id:'buygrill',n:'מנת עוף בגריל עם סלט וחצי מנת אורז',e:'🍗',s:['l'],i:[['chicken',150],['rice',45],['tomato',120],['cucumber',120],['lettuce',50],['oil',10]]},
  {id:'eggsgo',n:'2 ביצים קשות מוכנות מראש, לחם מלא ומלפפון',e:'🥚',s:['b'],i:[['egg',116],['bread',45],['cucumber',100]]},
+ {id:'grkbowl',n:'יוגורט יווני עם פירות יער ואגוזי מלך',e:'🫐',s:['s','post'],i:[['greek',200],['berries',80],['walnut',12]]},
+ {id:'grkapple',n:'יוגורט יווני עם תפוח ושקדים',e:'🍏',s:['s','post'],i:[['greek',200],['apple',90],['almond',10]]},
+ {id:'grkveg',n:'יוגורט יווני עם מלפפון, שמן זית ולחם מלא',e:'🥒',s:['d','s'],i:[['greek',250],['cucumber',150],['oil',5],['bread',45],['egg',58]]},
  {id:'post3',n:'יוגורט חלבון, פירות יער ושקדים',e:'🫐',s:['post','s'],i:[['pyog',250],['berries',100],['almond',15]]},
  {id:'post4',n:'טונה, לחם מלא וירקות',e:'🐟',s:['post'],i:[['tuna',120],['bread',60],['tomato',100],['cucumber',100],['oil',5]]},
  {id:'post5',n:'חביתה בטורטייה מלאה עם ירקות',e:'🌯',s:['post'],i:[['egg',116],['tortilla',60],['tomato',80],['lettuce',40],['oil',5]]},
@@ -233,7 +237,7 @@ const BOX=new Set(['chickrice','kofta','pargit','bolo','wrap','chickpasta','past
 // מנות מבושלות: מה שנשאר מארוחת הערב הופך לצהריים של מחר
 const COOKED=new Set(['chickrice','kofta','pargit','bolo','chickpasta','pastatuna','ricebeef','majadra','tofu']);
 // זמן הכנה בדקות
-const PREP={eggsgo:2,shak:15,omelet:10,toast:10,eggav:5,omveg:10,chickrice:25,kofta:35,pargit:35,bolo:30,greek:10,wrap:15,israeli:5,cottuna:5,chickpasta:20,pastatuna:15,ricebeef:25,sandtuna:5,sandturk:5,chicksal:15,toastch:5,eggtoast:5,tunatoast:5,yogbowl:3,post2:3,post3:3,post4:5,post5:10};
+const PREP={grkbowl:3,grkapple:3,grkveg:5,eggsgo:2,shak:15,omelet:10,toast:10,eggav:5,omveg:10,chickrice:25,kofta:35,pargit:35,bolo:30,greek:10,wrap:15,israeli:5,cottuna:5,chickpasta:20,pastatuna:15,ricebeef:25,sandtuna:5,sandturk:5,chicksal:15,toastch:5,eggtoast:5,tunatoast:5,yogbowl:3,post2:3,post3:3,post4:5,post5:10};
 // ארוחות שקונים מוכנות בעבודה: הכמויות הן הערכה, והן לא נכנסות לרשימת הקניות
 const BUY=new Set(['buychick','buytuna','buyegg','buysand','buygrill']);
 const BUYTIP='איך לבחור: חלבון בגודל כף יד (עוף, טונה או ביצים), הרבה ירקות, רוטב בצד (כף שמן זית או טחינה), ופחמימה אחת קטנה. בלי קרוטונים, בלי רוטב מתוק, ובלי שתייה ממותקת.';
