@@ -1,4 +1,4 @@
-const VER='20.12-5';
+const VER='20.12-6';
 'use strict';
 // ===== עזרים =====
 const $=id=>document.getElementById(id);

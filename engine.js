@@ -45,7 +45,7 @@ function solve(ms,K,Pr,sugar,SHo){
  const raw=M.map(x=>x.T.i.map(([k,g])=>[k,g*(grp(k)==='C'?x.c:grp(k)==='P'?x.s*aP:x.s*aO)]));
  const meals=raw.map(a=>a.map(([k,g])=>[k,roundAmt(k,g)]));
  // תיקון עומס גליקמי אחרי העיגול: מורידים צעד מהרכיב שתורם הכי הרבה, עד שהארוחה מתחת לתקרה
- if(sugar)meals.forEach((a,i)=>{for(let n=0;n<40&&nut(a).gl>M[i].cap;n++){let b=-1,bg=0;a.forEach(([k,g],j)=>{const st=stepOf(k),x=nut([[k,g]]).gl;if(g>st&&x>bg){bg=x;b=j}});if(b<0)break;a[b][1]-=stepOf(a[b][0])}});
+ if(sugar)meals.forEach((a,i)=>{for(let n=0;n<400&&nut(a).gl>M[i].cap;n++){let b=-1,bg=0;a.forEach(([k,g],j)=>{const st=stepOf(k),x=nut([[k,g]]).gl;if(g>st&&x>bg){bg=x;b=j}});if(b<0)break;a[b][1]-=stepOf(a[b][0])}});
  // כיוונון עדין: מזיזים בכל פעם רכיב אחד בצעד אחד (או ארבעה), כל עוד זה מקרב ליעד הקלוריות והחלבון
  const cost=t=>((K-t.k)/12)**2+((Pr-t.p)/2.5)**2;let tot=total(meals),best=cost(tot);
  for(let it=0;it<400;it++){let mv=null;

@@ -13,14 +13,14 @@ for(const[K,Pr]of[[1280,105],[1430,105],[1470,105],[1700,120],[1860,145],[2400,1
  const R=F,ms=F.ms,t=R.tot;
  stat.n++;const dk=Math.abs(t.k-K),dp=Math.abs(t.p-Pr);stat.ek+=dk;stat.ep+=dp;stat.mk=Math.max(stat.mk,dk);stat.mp=Math.max(stat.mp,dp);if(t.p<Pr-6){stat.short++;if(stat.short<4)console.log('חלבון',K,Pr,sugar,t.p.toFixed(0),ms.map(m=>m.id).join(','))}
  stat.fat.push(t.f*9/t.k);(stat.sat=stat.sat||[]).push(t.sat*9/t.k);(stat.pm=stat.pm||[]).push(...R.meals.map((a,j)=>ENG.MAIN.has(ms[j].slot)?ENG.nut(a).p:99));stat.fib.push(t.fib/t.k*1000);
- R.meals.forEach((a,j)=>{const n=ENG.nut(a);if(sugar&&n.gl>R.caps[j]+.01){stat.gl++;if(stat.gl<4)console.log('GL',ms[j].id,ms[j].slot,n.gl.toFixed(1),'cap',R.caps[j],'K',K,JSON.stringify(a))}
+ R.meals.forEach((a,j)=>{const n=ENG.nut(a);if(sugar&&n.gl>R.caps[j]+.01){stat.gl++;if(stat.gl<40)console.log('GL',ms[j].id,ms[j].slot,n.gl.toFixed(1),'cap',R.caps[j],'K',K,JSON.stringify(a))}
   a.forEach(([k,g])=>{ok(g>0&&Number.isFinite(g),'כמות לא תקינה '+k+' '+g);ok(Math.abs(g/ENG.stepOf(k)-Math.round(g/ENG.stepOf(k)))<1e-9,'לא מעוגל '+k+' '+g)})});
  ok(dk<=Math.max(25,K*(K>2600&&sugar?.03:.015)),`קלוריות רחוקות מהיעד: ${t.k.toFixed(0)} מול ${K} (${ms.map(m=>m.id)})`)}
 const avg=a=>a.reduce((x,y)=>x+y,0)/a.length,q=(a,p)=>[...a].sort((x,y)=>x-y)[Math.floor(a.length*p)];
 console.log(`ימים שנבדקו: ${stat.n}`);
 console.log(`קלוריות: סטייה ממוצעת ${(stat.ek/stat.n).toFixed(1)}, מקסימלית ${stat.mk.toFixed(0)}`);
 console.log(`חלבון: סטייה ממוצעת ${(stat.ep/stat.n).toFixed(1)} ג׳, מקסימלית ${stat.mp.toFixed(0)} ג׳, ימים עם חוסר של יותר מ-6 ג׳: ${stat.short}`);
-console.log(`חריגות מתקרת העומס הגליקמי: ${stat.gl}`);
+console.log(`חריגות מתקרת העומס הגליקמי: ${stat.gl}`);ok(stat.gl===0,'יש ארוחות מעל תקרת העומס הגליקמי: '+stat.gl);
 console.log(`שומן מהקלוריות: חציון ${(q(stat.fat,.5)*100).toFixed(0)}%, טווח ${(q(stat.fat,.05)*100).toFixed(0)}%-${(q(stat.fat,.95)*100).toFixed(0)}%`);
 console.log(`שומן רווי מהקלוריות: חציון ${(q(stat.sat,.5)*100).toFixed(0)}%, אחוזון 95: ${(q(stat.sat,.95)*100).toFixed(0)}%`);
 console.log(`חלבון בארוחה עיקרית: אחוזון 5: ${q(stat.pm.filter(x=>x<99),.05).toFixed(0)} ג׳, חציון ${q(stat.pm.filter(x=>x<99),.5).toFixed(0)} ג׳`);
