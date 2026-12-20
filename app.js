@@ -1,4 +1,4 @@
-const VER='18.12-7';
+const VER='20.12-1';
 'use strict';
 // ===== עזרים =====
 const $=id=>document.getElementById(id);
@@ -428,11 +428,12 @@ function vMetrics(){let h=`<div class="seg" style="margin-top:10px"><button aria
  else{const N=notes();h+=`<div class="card"><h2>🩺 הערות אישיות</h2>${N.length?N.map(noteEl).join(''):'<p class="muted">אין הערות מיוחדות.</p>'}</div>`;
   const T=targets();h+=`<div class="card"><h2>🧮 איך חושב היעד</h2>
   <div class="kv"><span>שריפה במנוחה (${+P().fat>0?'Katch-McArdle':'Mifflin-St Jeor'})</span><b>${T.bmr}</b></div>
-  <div class="kv"><span>עם פעילות יומיומית (×${P().act})</span><b>${T.base}</b></div>
+  <div class="kv"><span>עם היום-יום בלי אימונים (${+P().steps>0?`לפי ${(+P().steps).toLocaleString()} צעדים ביום`:`${WORK[P().work||'desk'][0]}, ×${P().act}`})</span><b>${T.base}</b></div>
   <div class="kv"><span>${T.def>=0?'גירעון':'עודף'} לפי המטרה</span><b>${Math.abs(T.def)}</b></div>
   <div class="kv"><span>כיוונון מהמעקב השבועי</span><b>${ME.adj||0}</b></div>
   <div class="kv"><span>אימון היום (85%)</span><b>${r(T.ex*.85)}</b></div>
-  <div class="kv"><span>יעד היום</span><b>${T.kcal}</b></div>
+  <div class="kv"><span>רצפה בטוחה (לא יורדים מתחתיה)</span><b>${T.floor}</b></div>
+  <div class="kv"><span>יעד היום${inTrip(TODAY())?' (חופשה: שמירה על המשקל)':''}</span><b>${T.kcal}</b></div>
   <div class="kv"><span>חלבון</span><b>${T.protein} ג׳</b></div><div class="kv"><span>שומן / פחמימות</span><b>${T.fat} / ${T.carbs} ג׳</b></div>${T.ckd?'<div class="note medn">יעד החלבון הוגבל בגלל תפקוד הכליות. '+MD+'</div>':''}</div>`}
  $('view').innerHTML=h}
 function labEl(e){const R=rangeOf(e),s=stOf(e),d=labDef(e.k);let pos=50;
