@@ -204,9 +204,21 @@ async function gemini(k,content,schema,system){const model=await gemModel(k);
   if(r.status===400&&/API key/i.test(m)||r.status===401||r.status===403)throw new Error('Google דחתה את מפתח ה-Gemini: הוא לא תקין, בוטל, או שה-Gemini API לא מופעל בו.');
   if(r.status===404)GEMM=null;throw new Error('שגיאה מ-Gemini: '+m.slice(0,140))}
  const j=await r.json(),cd=(j.candidates||[])[0];if(!cd||!cd.content)throw new Error('Gemini לא החזיר תשובה לתמונה הזו. נסה תמונה אחרת.');
- let t=(cd.content.parts||[]).map(p=>p.text||'').join('').trim().replace(/^```(?:json)?/,'').replace(/```$/,'').trim();
+ return aiJSON((cd.content.parts||[]).map(p=>p.text||'').join(''))}
+function aiJSON(t){t=String(t||'').trim().replace(/^```(?:json)?/,'').replace(/```$/,'').trim();
  try{return JSON.parse(t)}catch(e){const a=t.indexOf('{'),b=t.lastIndexOf('}');try{return JSON.parse(t.slice(a,b+1))}catch(e2){throw new Error('לא הצלחתי להבין את התשובה. נסה שוב.')}}}
-async function claude(content,schema,system){const k=KEY();if(!k)throw new Error('צריך מפתח AI (Claude או Gemini). מכניסים אותו במסך "אני", בהגדרות.');
+const gemParts=(content,schema)=>content.map(c=>c.type==='image'?{inline_data:{mime_type:c.source.media_type,data:c.source.data}}:{text:c.text}).concat([{text:'החזר רק JSON תקין, בלי טקסט נוסף ובלי סימוני קוד, בדיוק לפי הסכמה הזו (JSON Schema):\n'+JSON.stringify(schema)}]);
+// שרת מתווך: המפתח יושב בשרת, והטלפון צריך רק קוד גישה קצר. ריק = כבוי
+const AIP='';
+const PASS=()=>{try{return(localStorage.getItem('diet-pass')||'').trim()}catch(e){return''}};
+const aiReady=()=>!!KEY()||!!(AIP&&PASS());
+async function proxyCall(body){let r;try{r=await fetch(AIP,{method:'POST',headers:{'content-type':'application/json','x-diet-pass':PASS()},body:JSON.stringify(body)})}catch(e){throw new Error('אין חיבור לאינטרנט.')}
+ let j={};try{j=await r.json()}catch(e){}
+ if(!r.ok)throw new Error(j.message||(r.status===401?'קוד הגישה שגוי.':r.status===429?'יותר מדי בקשות. נסה שוב בעוד דקה.':r.status===413?'התמונה גדולה מדי. נסה לצלם שוב.':'שגיאה בשרת ה-AI ('+r.status+').'));return j}
+async function viaProxy(content,schema,system){const j=await proxyCall({system,parts:gemParts(content,schema)});if(!j.text)throw new Error('ה-AI לא החזיר תשובה לתמונה הזו. נסה תמונה אחרת.');return aiJSON(j.text)}
+async function setPass(v){v=(v||'').trim();try{v?localStorage.setItem('diet-pass',v):localStorage.removeItem('diet-pass')}catch(e){}savedMark();const m=$('pMsg');if(!m)return;if(!v){m.textContent='';return}m.textContent='בודק…';
+ try{await proxyCall({ping:1});m.textContent='✓ הקוד נכון. צילום צלחת, בדיקות ותוויות עובדים בלי מפתח.'}catch(e){m.textContent='⚠️ '+e.message}}
+async function claude(content,schema,system){const k=KEY();if(!k&&AIP&&PASS())return viaProxy(content,schema,system);if(!k)throw new Error(AIP?'צריך קוד גישה ל-AI. מכניסים אותו במסך "אני", בהגדרות.':'צריך מפתח AI (Claude או Gemini). מכניסים אותו במסך "אני", בהגדרות.');
  if(isGem(k))return gemini(k,content,schema,system);
  SDK=SDK||(await import('https://esm.sh/@anthropic-ai/sdk')).default;
  const client=new SDK({apiKey:k,dangerouslyAllowBrowser:true});
@@ -670,7 +682,7 @@ function vProfile(){const p=P(),T=targets();const chips=(arr,opts,field)=>Object
  h+=`<div class="card"><h2>🩺 בריאות ${MD}</h2><h3>אבחנות</h3><div>${chips(p.diag||[],Object.fromEntries(Object.entries(DIAG).map(([k,d])=>[k,d.n])),'diag')}</div>
  <h3>תרופות ותוספים</h3>${tagList('meds','שם התרופה + מינון')}
  ${medHits().length?`<p class="tiny">זוהו: ${medHits().map(m=>esc(m.n)).join(', ')}</p>`:''}</div>`;
- h+=`<div class="card"><h2>⚙️ הגדרות</h2><label class="f"><span>מפתח AI לצילום צלחת, בדיקות ותוויות: מפתח Claude (מתחיל ב-sk-ant-) או מפתח Gemini (מתחיל ב-AIza). נשמר רק בטלפון.</span><input class="in" type="password" id="kIn" value="${esc(KEY())}" placeholder="sk-ant-…" onchange="setKey(this.value)" onpaste="setTimeout(()=>setKey(this.value),50)" autocomplete="off"></label><p class="tiny" id="kMsg">${keyMsg(KEY())}</p>
+ h+=`<div class="card"><h2>⚙️ הגדרות</h2>${AIP?`<label class="f"><span>קוד גישה ל-AI (לצילום צלחת, בדיקות ותוויות). מקבלים אותו ממי שנתן לך את האפליקציה.</span><input class="in" id="pIn" value="${esc(PASS())}" onchange="setPass(this.value)" onpaste="setTimeout(()=>setPass(this.value),50)" autocomplete="off" autocapitalize="off"></label><p class="tiny" id="pMsg"></p><details class="more"><summary class="small muted">יש לי מפתח AI משלי</summary>`:''}<label class="f"><span>מפתח AI לצילום צלחת, בדיקות ותוויות: מפתח Claude (מתחיל ב-sk-ant-) או מפתח Gemini (מתחיל ב-AIza). נשמר רק בטלפון.</span><input class="in" type="password" id="kIn" value="${esc(KEY())}" placeholder="sk-ant-…" onchange="setKey(this.value)" onpaste="setTimeout(()=>setKey(this.value),50)" autocomplete="off"></label><p class="tiny" id="kMsg">${keyMsg(KEY())}</p>${AIP?'</details>':''}
  <div class="grid2"><button class="btn" onclick="exportData()">💾 גיבוי לקובץ</button><button class="btn" onclick="$('impFile').click()">📂 טעינת קובץ</button></div>
  <button class="btn full" style="margin-top:10px" onclick="peopleSheet()">👥 החלפת אדם / הוספה</button><p class="tiny" style="text-align:center;margin:10px 0 0">גרסה ${VER} · <u onclick="location.reload()">רענון</u></p></div>`;
  $('view').innerHTML=h}
