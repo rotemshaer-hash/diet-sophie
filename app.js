@@ -1,4 +1,4 @@
-const VER='20.12-2';
+const VER='20.12-3';
 'use strict';
 // ===== עזרים =====
 const $=id=>document.getElementById(id);
@@ -132,7 +132,7 @@ function dplan(d){if(DPC[d])return DPC[d];const p=P(),kg=+p.w||70;const W=dayWor
  const pre=R.slots.find(x=>x.slot==='pre');if(pre)R.slots=R.slots.filter(x=>x.slot!=='s'||Math.abs(x.t-pre.t)>120);R.W=W;return DPC[d]=R}
 const baseSlots=day=>day.meals.filter(m=>m.slot!=='x'&&!m.auto).map(m=>m.slot).sort().join();
 // כששעות או אימונים משתנים: בונים מחדש רק ימים (מהיום והלאה) שמבנה הארוחות שלהם השתנה
-function resync(){DPC={};if(!ME.plan)return;let prev=[];ME.plan.days.forEach((day,i)=>{if(day.date>=TODAY()&&baseSlots(day)!==slotsFor(day.date).slice().sort().join()&&!ME.log.some(x=>x.date===day.date&&x.src==='plan')){seed=hash(day.date+'r');ME.plan.days[i]=buildDay(day.date,prev,ME.plan.days[i-1])}prev=[...prev.slice(-8),...ME.plan.days[i].meals.map(m=>m.id)]});refit()}
+function resync(){DPC={};if(!ME.plan)return;let prev=[];ME.plan.days.forEach((day,i)=>{if(day.date>=TODAY()&&!locked(day.date)&&baseSlots(day)!==slotsFor(day.date).slice().sort().join()&&!ME.log.some(x=>x.date===day.date&&x.src==='plan')){seed=hash(day.date+'r');ME.plan.days[i]=buildDay(day.date,prev,ME.plan.days[i-1])}prev=[...prev.slice(-8),...ME.plan.days[i].meals.map(m=>m.id)]});refit()}
 function mealTime(day,m){const R=dplan(day.date);if(m.slot==='x'||m.auto)return{t:R.mid};const x=R.slots.find(y=>y.slot===m.slot);return x?x:(m.slot==='s'||m.slot==='post')?{t:Math.round((R.slots.find(y=>y.slot==='l').t+R.slots.find(y=>y.slot==='d').t)/30)*15}:{t:null}}
 const ordered=day=>day.meals.map((m,i)=>[m,i,mealTime(day,m).t??9999]).sort((a,b)=>a[2]-b[2]||a[1]-b[1]);
 // צהריים בימי עבודה: buy = קונה סלט בעבודה, box = מביאה קופסה מהבית, home = אוכלת בבית
@@ -149,6 +149,7 @@ function pickMeal(slot,avoid,d){let all=MEALS.filter(m=>m.s.includes(slot)&&meal
  {const e=all.filter(simpleOK);if(e.length)all=e}
  if(slot==='l'&&d&&lunchMode(d)==='buy'){const e=all.filter(m=>BUY.has(m.id));if(e.length)all=e}else{all=all.filter(m=>!BUY.has(m.id));if(slot==='l'&&d&&boxDay(d)){const e=all.filter(m=>BOX.has(m.id));if(e.length)all=e}}
  if(slot==='b'&&d&&quickB(d)){const lv=levo(),e=all.filter(m=>(PREP[m.id]||99)<=5&&!(lv&&m.i.some(([k])=>FOODS[k].t.some(t=>t==='dairy'||t==='soy'))));if(e.length)all=e}
+ if(d&&locked(d)){const H=new Set([...ME.pkg.keys,...(P().pantry||[])]);const e=all.filter(m=>BUY.has(m.id)||m.i.every(([k])=>H.has(k)));if(e.length)all=e}
  let pool=all.filter(m=>!avoid.has(m.id));
  // לבותירוקסין: ארוחת הבוקר בלי מוצרי חלב וסויה, כי סידן וסויה מפריעים לספיגת התרופה
  if(slot==='b'&&levo()){const free=m=>!m.i.some(([k])=>FOODS[k].t.some(t=>t==='dairy'||t==='soy'));const nb=pool.filter(free);pool=nb.length?nb:all.filter(free)}
@@ -168,9 +169,9 @@ function buildDay(d,prevIds,pd){const day={date:d,meals:[]};const avoid=new Set(
   if(sl==='l'&&boxDay(d)&&P().left!==false&&pd){const dn=pd.meals.find(m=>m.slot==='d'),M=dn&&mealById(dn.id);if(M&&COOKED.has(M.id)&&mealOK(M)&&slotOK(M,'l')){day.meals.push({id:M.id,slot:'l',left:1});return}}
   const m=pickMeal(sl,avoid,d);if(m){day.meals.push({id:m.id,slot:sl});avoid.add(m.id)}});fitDay(day);return day}
 function buildWeek(force){const ws=weekStart(TODAY());const good=ME.plan&&ME.plan.v===3&&ME.plan.days.every(d=>d.meals.every(m=>m.a&&mealById(m.id)));
- if(!force&&good&&ME.plan.wk===ws&&ME.plan.days.length===14)return;seed=hash(ws+(P().name||'')+(force?Date.now():''));
- const keep=!force&&good?ME.plan.days.filter(d=>d.date>=ws):[];const days=[];let prev=[];
- for(let i=0;i<14;i++){const d=addDays(ws,i);let day=keep.find(x=>x.date===d);if(!day)day=buildDay(d,prev,days[i-1]);days.push(day);prev=[...prev.slice(-8),...day.meals.map(m=>m.id)]}
+ if(!force&&good&&ME.plan.wk===ws&&ME.plan.days.length===21)return;seed=hash(ws+(P().name||'')+(force?Date.now():''));
+ const keep=good?ME.plan.days.filter(d=>d.date>=ws&&(!force||locked(d.date))):[];const days=[];let prev=[];
+ for(let i=0;i<21;i++){const d=addDays(ws,i);let day=keep.find(x=>x.date===d);if(!day)day=buildDay(d,prev,days[i-1]);days.push(day);prev=[...prev.slice(-8),...day.meals.map(m=>m.id)]}
  ME.plan={v:3,wk:ws,days};save()}
 function amountTxt(k,g){const f=FOODS[k];if(f.u){const n=r(g/f.u,1);return `${n} ${f.uName}`}return g>=1000?`${r(g/1000,1)} ק"ג`:`${r(g)} ג׳`}
 // המשקל בתפריט הוא לפני בישול. כאן ההמרה למשקל אחרי בישול, למי ששוקל אוכל מוכן
@@ -238,6 +239,14 @@ function cartMatch(q){const D=CART;const ws=q.split(/\s+/).filter(Boolean);if(!w
  const c=D.p.filter(p=>!p[0].startsWith('g:')&&hit(p));if(!gs.length&&!c.length)return null;
  const cov=p=>p[4].filter(Boolean).length;c.sort((a,b)=>sc(b)-sc(a)||cov(b)-cov(a)||a[1].length-b[1].length);
  if(gs.length&&(sc(gs[0])>=(c.length?sc(c[0]):0)||sc(gs[0])>=1))return gs[0];return c[0]}
+// כל המוצרים שמתאימים לשם, בציון ההתאמה הגבוה ביותר: מהם בוחרים את הזול בכל רשת
+const CANDC={};
+function cartCands(k){if(CANDC[k])return CANDC[k];const f=FOODS[k],ws=f.q.split(/\s+/).filter(Boolean);
+ const hit=p=>ws.every(w=>p[1].includes(w)||p[1].includes(stem(w)));const rx=ws.map(w=>new RegExp('(^|[\\s"\'(])'+w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'($|[\\s,.)])'));
+ const sc=p=>(p[1].startsWith(ws[0]+' ')||p[1]===ws[0]?2:0)+(rx.every(x=>x.test(p[1]))?1:0);
+ let c=CART.p.filter(hit);if(!c.length)return CANDC[k]=[];const b=Math.max(...c.map(sc));c=c.filter(p=>sc(p)===b);
+ if(f.pack){const e=c.filter(p=>p[1].includes(String(f.pack)));if(e.length)c=e}
+ return CANDC[k]=c.slice(0,80)}
 function cheapest(p){let b=null;p[4].forEach((v,i)=>{if(v&&CART.chains[i]?.ok&&(!b||v<b.v))b={v,n:CART.chains[i].n}});return b}
 function cartQty(k,g,p){const f=FOODS[k];if(p[3])return Math.max(.5,Math.ceil(g/1000*2)/2);
  if(f.pack)return Math.max(1,Math.ceil(g/f.u/f.pack));const sz=p[7]&&p[7][0];return Math.max(1,Math.ceil(g/((sz||.5)*1000)))}
@@ -281,6 +290,7 @@ function vToday(){const d=TODAY(),T=targets(d),E=eatenOn(d),day=ME.plan.days.fin
  <div class="s tiny">${T.ex?`כולל ${r(T.ex*.85)} קלוריות על אימון`:'יום מנוחה'}</div></div></div></div>`;
  const lg=ME.cgm[ME.cgm.length-1];if(lg&&Date.now()-lg[0]<3*36e5)h+=`<div class="card" onclick="mtab='g';go('metrics')"><div class="row"><span style="font-size:26px">📈</span><div class="grow"><b>סוכר עכשיו: ${lg[1]} mg/dL</b><div class="tiny">נמדד ב-${hm(lg[0])} · ${gluTxt(lg[1])}</div></div></div></div>`;
 
+ if(wd(d)===shopDay()&&!(ME.pkg&&ME.pkg.to>=addDays(d,1))&&!inTrip(d))h+=`<div class="card" onclick="go('shop')" style="cursor:pointer"><div class="row"><span style="font-size:28px">📦</span><div class="grow"><b>היום יום קניות</b><div class="tiny">החבילה לשבוע מוכנה: ${weekList().filter(x=>FOODS[x.k].q&&!pantry().includes(x.k)).length} מוצרים. לחיצה לפרטים ולהזמנה.</div></div></div></div>`;
  h+=inTrip(d)?tripCard(d):dayCard(d,day);
  // אימונים
  h+=`<div class="card"><h2>🏃 אימונים היום <button class="btn sm act" onclick="workoutSheet()">+ הוסף</button></h2>`;
@@ -358,7 +368,7 @@ function plateSave(){const R=plateRes;ME.log.push({id:'l'+Date.now(),date:TODAY(
 // ===== מסך: תפריט =====
 function vMenu(){const days=ME.plan.days;selDay=selDay&&days.some(x=>x.date===selDay)?selDay:(days.find(x=>x.date===TODAY())||days[0]).date;
  const day=days.find(x=>x.date===selDay),T=targets(selDay);
-  let h=`<div class="days">${days.map((x,i)=>`${i===7?'<span class="tiny" style="align-self:center;writing-mode:vertical-rl">שבוע הבא</span>':''}<button class="day" aria-pressed="${x.date===selDay}" onclick="selDay='${x.date}';render()">${DN[wd(x.date)]}<b>${fmtD(x.date).split('.')[0]}</b><span class="fl">${dayWorkouts(x.date).length?'🏃':''}</span></button>`).join('')}</div>
+  let h=`<div class="days">${days.map((x,i)=>`${i===7||i===14?`<span class="tiny" style="align-self:center;writing-mode:vertical-rl">${i===7?'שבוע הבא':'בעוד שבועיים'}</span>`:''}<button class="day" aria-pressed="${x.date===selDay}" onclick="selDay='${x.date}';render()">${DN[wd(x.date)]}<b>${fmtD(x.date).split('.')[0]}</b><span class="fl">${dayWorkouts(x.date).length?'🏃':''}</span></button>`).join('')}</div>
  <div class="card"><h2>יום ${DFULL[wd(selDay)]}</h2>
  <div class="grid3" style="text-align:center;margin-bottom:6px"><div><b>${day.k}</b><div class="tiny">מתוך ${T.kcal} קל׳</div></div><div><b>${day.p} ג׳</b><div class="tiny">חלבון (יעד ${T.protein})</div></div><div><b>${day.n.c} ג׳</b><div class="tiny">פחמימה</div></div>
  <div><b>${day.n.fib} ג׳</b><div class="tiny">סיבים</div></div><div><b>${day.n.f} ג׳</b><div class="tiny">שומן (${r(day.n.sat*9/day.k*100)}% רווי)</div></div><div><b style="color:${day.n.gl<=80?'var(--ok)':day.n.gl<=110?'var(--warn)':'var(--bad)'}">${day.n.gl}</b><div class="tiny">עומס סוכר יומי</div></div></div>
@@ -374,26 +384,60 @@ const GROUP=k=>{const t=FOODS[k].t;if(t.includes('meat')||t.includes('fish')||t.
  if(['oats','rice','quinoa','bulgur','buckwheat','pasta','bread','pita','tortilla','ricecake','lentil','chickpea','edamame'].includes(k))return'🌾 דגנים, לחם וקטניות';
  if(['banana','apple','orange','clementine','kiwi','grapefruit','berries','dates','lemon','avocado'].includes(k))return'🍎 פירות';
  if(['tomato','cucumber','pepper','onion','carrot','broccoli','zucchini','mushroom','lettuce','spinach','cabbage','gbeans','crushed','sweetp','potato'].includes(k))return'🥦 ירקות';return'🫒 שונות'};
-function weekList(){const t=TODAY(),e=addDays(t,6),m={};
+function weekList(w=pkgWin()){const t=w.from,e=w.to,m={};
  ME.plan.days.filter(d=>d.date>=t&&d.date<=e&&!inTrip(d.date)).forEach(d=>d.meals.filter(x=>!BUY.has(x.id)).forEach(x=>x.a.forEach(([k,g])=>{m[k]=(m[k]||0)+g/(YIELD[k]||1)})));// YIELD: כמה צריך לקנות כדי לקבל את המשקל הנאכל
  return Object.entries(m).map(([k,g])=>({k,g}))}
-function vShop(){const L=weekList().filter(x=>FOODS[x.k].q);const groups={};
- L.forEach(x=>{(groups[GROUP(x.k)]=groups[GROUP(x.k)]||[]).push(x)});
- let h=`<div class="card"><h2>🛒 הסל ל-7 הימים הקרובים</h2><p class="muted small">כל המוצרים מהתפריט ל-7 הימים הקרובים. הציון הוא ציון אישי: חלבון, סיבים, סוכר, נתרן ושומן, מותאם לבדיקות ולמטרה.</p>
- <div class="grid2"><button class="btn" id="prBtn" onclick="showPrices()">${CART?'🔄 רענן מחירים':'₪ בדוק מחירים'}</button><button class="btn pri" onclick="toCart()">📤 שלח לסל החכם</button></div>
- <p class="tiny" id="cartMsg">${CART?`מחירים מעודכנים: ${esc(CART.today)} · אזור ${esc(CART.region)}`:'המחירים מגיעים מסל הקניות החכם (הורדה של כ-10MB בפעם הראשונה).'}</p></div>`;
- Object.entries(groups).forEach(([g,xs])=>{h+=`<div class="card"><h2>${g}</h2>${xs.sort((a,b)=>foodScore(b.k).s-foodScore(a.k).s).map(x=>{const f=FOODS[x.k],S=foodScore(x.k);let pr='';
-  if(CART){const p=cartMatch(f.q);const c=p&&cheapest(p);if(c)pr=`<div class="price">${nis(c.v)}<small>${esc(c.n)}</small></div>`}
-  return `<div class="prod" onclick="whySheet('${x.k}')">${scoreEl(S.s)}<div class="grow"><div class="t">${esc(f.n)}</div><div class="tiny">${amountTxt(x.k,x.g)}${S.why[0]?' · '+esc(S.why[0]):''}</div></div>${pr}</div>`}).join('')}</div>`});
+// ===== החבילה השבועית לסופר: קונים פעם אחת לשבוע, לפי התפריט =====
+const shopDay=()=>P().shopDay??4;// ברירת מחדל: חמישי
+const locked=d=>!!(ME.pkg&&d>=ME.pkg.from&&d<=ME.pkg.to);
+// השבוע שהחבילה מכסה: מיום הקניות הבא (או אחרי החבילה שכבר נקנתה), 7 ימים
+function pkgWin(){const t=TODAY();let d=ME.pkg&&ME.pkg.to>=t?addDays(ME.pkg.to,1):t;for(let i=0;i<7&&wd(d)!==shopDay();i++)d=addDays(d,1);return{from:d,to:addDays(d,6)}}
+const pantry=()=>P().pantry||[];
+function togPantry(k){const p=P(),a=p.pantry=p.pantry||[];const i=a.indexOf(k);i<0?a.push(k):a.splice(i,1);save();render()}
+// שורות החבילה: מה קונים, כמה יחידות, ומחיר בכל רשת (מחירי מדף מהסל החכם)
+// כמות לקנייה: מוצר במשקל נקנה לפי מה שצריך (בעיגול ל-100 גרם), מוצר ארוז לפי מספר אריזות
+const pkgQty=(k,g,p)=>p[3]?Math.max(.1,Math.ceil(g/100)/10):cartQty(k,g,p);
+function pkgLines(L){return L.map(x=>{const f=FOODS[x.k],p=CART?cartMatch(f.q):null,q=p?cartQty(x.k,x.g,p):null,by=[];
+ if(CART)CART.chains.forEach((c,i)=>{if(!c.ok)return;let b=null;cartCands(x.k).forEach(pr=>{const v=pr[4][i];if(!v)return;const qq=pkgQty(x.k,x.g,pr),t=v*qq;if(!b||t<b.t)b={p:pr,q:qq,v,t}});if(b)by[i]=b});
+ return{...x,p,q,by}})}
+function pkgPrices(R){if(!CART)return[];const out=[];CART.chains.forEach((c,i)=>{if(!c.ok)return;let t=0,miss=[];R.forEach(r=>{const b=r.by[i];if(b)t+=b.t;else miss.push(FOODS[r.k].n)});out.push({i,n:c.n,u:c.u&&!/google\./.test(c.u)?c.u:'',t,miss})});
+ return out.filter(x=>x.miss.length<=Math.max(1,Math.round(R.length*.06))).sort((a,b)=>a.miss.length-b.miss.length||a.t-b.t)}
+const unitTxt=r=>r.p?(r.p[3]?(r.q<1?`${Math.round(r.q*1000)} ג׳`:`${+r.q.toFixed(1)} ק"ג`):`${r.q} יח׳`):amountTxt(r.k,r.g);
+function vShop(){const w=pkgWin(),all=weekList(w).filter(x=>FOODS[x.k].q),L=all.filter(x=>!pantry().includes(x.k)),H=all.filter(x=>pantry().includes(x.k)),R=pkgLines(L),C=pkgPrices(R);
+ const sel=C.find(x=>x.i===P().chain)||C[0];const wdN=DFULL[shopDay()];
+ let h='';
+ if(ME.pkg&&ME.pkg.to>=TODAY())h+=`<div class="card"><h2>✅ החבילה של השבוע נקנתה</h2><p class="small">${fmtD(ME.pkg.from)} עד ${fmtD(ME.pkg.to)}${ME.pkg.chain?' · '+esc(ME.pkg.chain):''}${ME.pkg.total?' · '+nis(ME.pkg.total):''}</p><p class="tiny">התפריט בימים האלה נעול למוצרים שקנית. גם "החלף" בתפריט בוחר רק ממה שיש בבית.</p><button class="btn sm" onclick="if(confirm('לבטל את סימון הקנייה?')){ME.pkg=null;save();render()}">ביטול סימון</button></div>`;
+ h+=`<div class="card"><h2>📦 החבילה השבועית לסופר</h2><p class="small"><b>${DFULL[wd(w.from)]} ${fmtD(w.from)} עד ${DFULL[wd(w.to)]} ${fmtD(w.to)}</b> · ${L.length} מוצרים · כל מה שצריך לתפריט של השבוע, בקנייה אחת.</p>
+ <div class="row" style="flex-wrap:wrap;gap:4px;margin:6px 0"><span class="tiny">יום קניות:</span>${DN.map((d,i)=>`<button class="chip" style="min-width:0;padding:4px 9px" aria-pressed="${shopDay()===i}" onclick="setP('shopDay',${i},1)">${d}</button>`).join('')}</div>`;
+ if(!CART)h+=`<button class="btn pri full" id="prBtn" onclick="showPrices()">₪ כמה תעלה החבילה בכל רשת?</button><p class="tiny" id="cartMsg">המחירים מגיעים מסל הקניות החכם (הורדה של כ-10MB בפעם הראשונה).</p>`;
+ else if(!C.length)h+=`<p class="tiny" id="cartMsg">לא מצאתי רשת שיש בה כמעט את כל החבילה. אפשר לשלוח לסל החכם, שמחלק בין רשתות.</p>`;
+ else{const top=C.slice(0,4),max=Math.max(...C.filter(x=>!x.miss.length).map(x=>x.t),0);
+  h+=`<div style="margin-top:6px">${top.map(x=>`<button class="kv" style="width:100%;background:${x===sel?'var(--card2)':'none'};border:0;border-radius:12px;padding:8px;color:inherit;font:inherit;text-align:start" onclick="P().chain=${x.i};save();render()"><span>${x===sel?'◉':'○'} <b>${esc(x.n)}</b>${x===C[0]?' <span class="tiny" style="color:var(--ok)">הכי זול</span>':''}${x.miss.length?`<br><span class="tiny">חסר: ${esc(x.miss.join(', '))}</span>`:''}</span><b>${nis(Math.round(x.t))}</b></button>`).join('')}</div>
+  ${max&&C[0].t<max?`<p class="small" style="margin:6px 0">חיסכון של עד <b>${nis(Math.round(max-C[0].t))}</b> בשבוע לעומת הרשת היקרה. בערך ${nis(Math.round(C[0].t/7))} ליום.</p>`:''}
+  <p class="tiny" id="cartMsg">מחירי מדף מ-${esc(CART.today)} · אזור ${esc(CART.region)}. בלי מבצעים וכרטיס מועדון: אותם הסל החכם מחשב.</p>
+  <div class="grid2" style="margin-top:8px">${sel.u?`<a class="btn pri" href="${sel.u}" target="_blank" rel="noopener" onclick="copyPkg()">🛍️ להזמנה ב${esc(sel.n)}</a>`:`<button class="btn pri" onclick="copyPkg()">📋 העתק את החבילה</button>`}<button class="btn" onclick="toCart()">📤 לסל החכם</button></div>
+  ${sel.u?'<p class="tiny">הכפתור מעתיק את הרשימה ופותח את אתר הרשת. שם מחפשים כל מוצר ומוסיפים לסל.</p>':''}`}
+ h+=`<button class="btn full" style="margin-top:8px" onclick="pkgBought()">✅ קניתי את החבילה</button></div>`;
+ const groups={};R.forEach(x=>{(groups[GROUP(x.k)]=groups[GROUP(x.k)]||[]).push(x)});
+ Object.entries(groups).forEach(([g,xs])=>{h+=`<div class="card"><h2>${g}</h2>${xs.sort((a,b)=>foodScore(b.k).s-foodScore(a.k).s).map(x0=>{const B=sel&&x0.by[sel.i],x=B?{...x0,p:B.p,q:B.q}:x0,f=FOODS[x.k],S=foodScore(x.k),v=B&&B.v;
+  return `<div class="prod">${scoreEl(S.s)}<div class="grow" onclick="whySheet('${x.k}')"><div class="t">${esc(x.p?x.p[1]:f.n)}</div><div class="tiny">${unitTxt(x)} · לתפריט: ${amountTxt(x.k,x.g)}</div></div>${v?`<div class="price">${nis(v*x.q)}</div>`:''}<button class="btn sm" title="יש בבית" aria-label="יש לי בבית" onclick="togPantry('${x.k}')">🏠</button></div>`}).join('')}</div>`});
+ if(H.length)h+=`<div class="card"><h2>🏠 יש בבית (לא בחבילה)</h2><p class="tiny">מוצרים שתמיד יש לכם. לחיצה מחזירה לחבילה.</p><div>${H.map(x=>`<button class="chip" onclick="togPantry('${x.k}')">${esc(FOODS[x.k].n)} ↩</button>`).join('')}</div></div>`;
+ else h+=`<p class="tiny" style="text-align:center">🏠 ליד מוצר = "יש לי בבית", והוא יוצא מהחבילה בכל שבוע.</p>`;
  h+=`<div class="card"><h2>🏷️ ציון למוצר מהמדף</h2><p class="muted small">צלם את טבלת הערכים התזונתיים של מוצר כלשהו, ותקבל ציון אישי.</p><button class="btn full" onclick="labelSheet()">📷 צלם תווית</button></div>`;
- $('view').innerHTML=h}
-async function showPrices(){$('cartMsg').innerHTML='<span class="spin"></span> טוען מחירים…';try{await loadCart();render()}catch(e){$('cartMsg').textContent='⚠️ '+e.message}}
+ $('view').innerHTML=h;
+ if(!CART&&localStorage.getItem('diet-prices'))showPrices()}
+function pkgText(){const w=pkgWin(),R=pkgLines(weekList(w).filter(x=>FOODS[x.k].q&&!pantry().includes(x.k))),C=pkgPrices(R),sel=C.find(x=>x.i===P().chain)||C[0];return `החבילה השבועית ${fmtD(w.from)}-${fmtD(w.to)}${sel?' · '+sel.n:''}:\n`+R.map(r0=>{const B=sel&&r0.by[sel.i],r=B?{...r0,p:B.p,q:B.q}:r0;return `• ${unitTxt(r)} ${r.p?r.p[1]:FOODS[r.k].n}`}).join('\n')}
+function copyPkg(){cartTxt=pkgText();const ok=()=>toast('הרשימה הועתקה');if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(cartTxt).then(ok,()=>{});}
+function pkgBought(){const w=pkgWin(),all=weekList(w).filter(x=>FOODS[x.k].q),R=pkgLines(all.filter(x=>!pantry().includes(x.k))),C=pkgPrices(R),sel=C.find(x=>x.i===P().chain)||C[0];
+ if(!confirm(`לסמן שקנית את החבילה ל-${fmtD(w.from)} עד ${fmtD(w.to)}? התפריט בימים האלה יינעל למוצרים שבחבילה.`))return;
+ ME.pkg={from:w.from,to:w.to,keys:all.map(x=>x.k),chain:sel?sel.n:'',total:sel?Math.round(sel.t):0,date:TODAY()};save();render();toast('נשמר. התפריט לשבוע נעול למה שקנית')}
+async function showPrices(){const m=$('cartMsg');if(m)m.innerHTML='<span class="spin"></span> טוען מחירים…';try{await loadCart();localStorage.setItem('diet-prices','1');render()}catch(e){const m=$('cartMsg');if(m)m.textContent='⚠️ '+e.message}}
 // הרשימה כטקסט, בפורמט ש"הדבק רשימה" בסל הקניות החכם מבין: כמות ואז שם
 function cartLines(L){return L.map(({k,g})=>{const f=FOODS[k];let q=1;if(CART){const p=cartMatch(f.q);if(p)q=cartQty(k,g,p)}else if(!f.pack&&!f.u&&g>=700)q=Math.ceil(g/1000*2)/2;return `${q} ${f.q}`})}
 let cartTxt='';
-async function toCart(){const L=weekList().filter(x=>FOODS[x.k].q);$('cartMsg').innerHTML='<span class="spin"></span> מתאים מוצרים…';let res=null,err='';
+async function toCart(){const L=weekList().filter(x=>FOODS[x.k].q);{const m=$('cartMsg');if(m)m.innerHTML='<span class="spin"></span> מתאים מוצרים…'}let res=null,err='';
  try{res=await sendToCart(L)}catch(e){err=e.message}
- cartTxt=cartLines(L).join('\n');$('cartMsg').textContent=res?`נוספו ${res.n} מוצרים לסל.${res.miss.length?' לא נמצאו: '+res.miss.join(', '):''}`:'⚠️ '+err;
+ cartTxt=cartLines(L).join('\n');if($('cartMsg'))$('cartMsg').textContent=res?`נוספו ${res.n} מוצרים לסל.${res.miss.length?' לא נמצאו: '+res.miss.join(', '):''}`:'⚠️ '+err;
  openSheet(`<h2>🛒 שליחה לסל החכם</h2>
  ${res?`<div class="note"><b>✅ ${res.n} מוצרים נוספו לרשימה בסל</b>${res.miss.length?'לא נמצאו במחירון: '+esc(res.miss.join(', '))+'.':'כל המוצרים נמצאו במחירון.'}</div>`:`<div class="note">⚠️ ${esc(err)} אפשר עדיין להעתיק את הרשימה.</div>`}
  <a class="btn pri full" href="${cartBase()}">פתח את סל הקניות החכם</a>
@@ -602,7 +646,7 @@ function setP(f,v,num){P()[f]=num?(v===''?'':+v):v;if(f==='w'&&+v){ME.weights=ME
  if(f==='work')P().act=WORK[v][1];
  if(ME.plan){if(f==='lunch'||f==='simple'||f==='bfast')rebuildFrom();else if(f==='wake'||f==='bed'||f==='out'||f==='back'||f==='work'||f==='steps'||f==='w')resync();else refit()}save();render()}
 // בונה מחדש את התפריט מהיום והלאה (ימים שכבר סומנו בהם ארוחות נשארים)
-function rebuildFrom(){DPC={};let prev=[];ME.plan.days.forEach((day,i)=>{if(day.date>=TODAY()&&!ME.log.some(x=>x.date===day.date&&x.src==='plan')){seed=hash(day.date+Date.now());ME.plan.days[i]=buildDay(day.date,prev,ME.plan.days[i-1])}prev=[...prev.slice(-8),...ME.plan.days[i].meals.map(m=>m.id)]})}
+function rebuildFrom(){DPC={};let prev=[];ME.plan.days.forEach((day,i)=>{if(day.date>=TODAY()&&!locked(day.date)&&!ME.log.some(x=>x.date===day.date&&x.src==='plan')){seed=hash(day.date+Date.now());ME.plan.days[i]=buildDay(day.date,prev,ME.plan.days[i-1])}prev=[...prev.slice(-8),...ME.plan.days[i].meals.map(m=>m.id)]})}
 function tog(f,k){const a=P()[f]=P()[f]||[];const i=a.indexOf(k);i<0?a.push(k):a.splice(i,1);ME.plan=null;save();render()}
 function addTag(f){const el=$('add_'+f),v=el.value.trim();if(!v)return;(P()[f]=P()[f]||[]).push(v);if(f!=='meds')ME.plan=null;save();render()}
 
