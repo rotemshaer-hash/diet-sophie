@@ -87,6 +87,14 @@ function trend(W,now,days=28){const t1=new Date(now+'T12:00').getTime(),pts=W.ma
  const n=pts.length,mx=pts.reduce((a,p)=>a+p.x,0)/n,my=pts.reduce((a,p)=>a+p.y,0)/n;
  const sxx=pts.reduce((a,p)=>a+(p.x-mx)**2,0),sxy=pts.reduce((a,p)=>a+(p.x-mx)*(p.y-my),0);const slope=sxy/sxx;
  return{perWeek:slope*7,now:my-slope*mx,n,span}}
+// מגמת משקל מוחלקת: ממוצע נע מעריכי שמתחשב במרווח בין שקילות (חצי-חיים כשבוע). מנקה תנודות מים ומלח.
+function smooth(W,tau=7){const S=(W||[]).filter(x=>+x.kg>0).map(x=>({date:x.date,t:new Date(x.date+'T12:00').getTime()/864e5,kg:+x.kg})).sort((a,b)=>a.t-b.t);
+ if(!S.length)return null;let m=S[0].kg,pt=S[0].t;const pts=S.map((s,i)=>{if(i){m+=(1-Math.exp(-(s.t-pt)/tau))*(s.kg-m);pt=s.t}return{date:s.date,t:s.t,kg:s.kg,tr:m}});
+ const res=pts.slice(1).map(p=>p.kg-p.tr),sd=res.length?Math.sqrt(res.reduce((a,x)=>a+x*x,0)/res.length):0;
+ const span=pts[pts.length-1].t-pts[0].t;let perWeek=null;
+ if(pts.length>=3&&span>=7){const from=pts[pts.length-1].t-28,q=pts.filter(p=>p.t>=from),n=q.length;if(n>=3&&q[n-1].t-q[0].t>=7){const mx=q.reduce((a,p)=>a+p.t,0)/n,my=q.reduce((a,p)=>a+p.kg,0)/n;
+  perWeek=q.reduce((a,p)=>a+(p.t-mx)*(p.kg-my),0)/q.reduce((a,p)=>a+(p.t-mx)**2,0)*7}}
+ return{pts,now:m,band:cl(sd*1.5||.5,.4,1.5),span,perWeek}}
 // שריפה אמיתית = מה שנאכל פחות השינוי במאגרי הגוף (7,700 קק"ל לק"ג). דורש יומן מלא ברוב הימים.
 // days: [{kcal שנאכל, target}] לכל יום בחלון. מחזיר null כשאין מספיק נתונים.
 function measured(tr,days){if(!tr||tr.span<14)return null;const full=days.filter(d=>d.kcal>=.75*d.target);
@@ -129,5 +137,5 @@ function dayPlan(o){const wk=o.wake??390;let bd=o.bed??1350;if(bd<=wk)bd+=1440;
  slots.sort((x,y)=>x.t-y.t);
  return{slots,wake:wk,bed:bd,coffee:o.levo?wk+60:null,dairy:o.levo?wk+240:null,lastEat:bd-180,mid:q15(Math.max((b+l)/2,o.levo?wk+240:0))}}
 const fastSugar=id=>MEALS.find(x=>x.id===id).i.some(([k])=>FOODS[k].t.includes('gi'));
-return{fastSugar,fit,nut,total,solve,grp,gi,stepOf,roundAmt,glCap,bmr,baseBurn,burn,calib,wMin,trend,measured,PACE,MAIN,SHARE,SHARE_Q,dayPlan,T2M,M2T}})();
+return{fastSugar,fit,nut,total,solve,grp,gi,stepOf,roundAmt,glCap,bmr,baseBurn,burn,calib,wMin,trend,smooth,measured,PACE,MAIN,SHARE,SHARE_Q,dayPlan,T2M,M2T}})();
 if(typeof module!=='undefined')module.exports=ENG;

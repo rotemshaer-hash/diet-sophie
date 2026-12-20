@@ -13,7 +13,7 @@ for(const[K,Pr]of[[1280,105],[1430,105],[1470,105],[1700,120],[1860,145],[2400,1
  const R=F,ms=F.ms,t=R.tot;
  stat.n++;const dk=Math.abs(t.k-K),dp=Math.abs(t.p-Pr);stat.ek+=dk;stat.ep+=dp;stat.mk=Math.max(stat.mk,dk);stat.mp=Math.max(stat.mp,dp);if(t.p<Pr-6){stat.short++;if(stat.short<4)console.log('חלבון',K,Pr,sugar,t.p.toFixed(0),ms.map(m=>m.id).join(','))}
  stat.fat.push(t.f*9/t.k);(stat.sat=stat.sat||[]).push(t.sat*9/t.k);(stat.pm=stat.pm||[]).push(...R.meals.map((a,j)=>ENG.MAIN.has(ms[j].slot)?ENG.nut(a).p:99));stat.fib.push(t.fib/t.k*1000);
- R.meals.forEach((a,j)=>{const n=ENG.nut(a);if(sugar&&n.gl>R.caps[j]+.01){stat.gl++;if(stat.gl<4)console.log('GL',ms[j].id,ms[j].slot,n.gl.toFixed(1),'cap',R.caps[j])}
+ R.meals.forEach((a,j)=>{const n=ENG.nut(a);if(sugar&&n.gl>R.caps[j]+.01){stat.gl++;if(stat.gl<4)console.log('GL',ms[j].id,ms[j].slot,n.gl.toFixed(1),'cap',R.caps[j],'K',K,JSON.stringify(a))}
   a.forEach(([k,g])=>{ok(g>0&&Number.isFinite(g),'כמות לא תקינה '+k+' '+g);ok(Math.abs(g/ENG.stepOf(k)-Math.round(g/ENG.stepOf(k)))<1e-9,'לא מעוגל '+k+' '+g)})});
  ok(dk<=Math.max(25,K*(K>2600&&sugar?.03:.015)),`קלוריות רחוקות מהיעד: ${t.k.toFixed(0)} מול ${K} (${ms.map(m=>m.id)})`)}
 const avg=a=>a.reduce((x,y)=>x+y,0)/a.length,q=(a,p)=>[...a].sort((x,y)=>x-y)[Math.floor(a.length*p)];
@@ -36,4 +36,6 @@ const W=[];for(let d=0;d<=28;d+=2){const dt=new Date(Date.UTC(2026,11,18-28+d,12
 const tr=ENG.trend(W,'2026-12-18');ok(tr&&Math.abs(tr.perWeek+.35)<.06,'מגמה '+(tr&&tr.perWeek));
 const ms2=ENG.measured(tr,Array.from({length:21},()=>({kcal:1400,target:1430})));ok(ms2&&Math.abs(ms2.tdee-(1400+.35/7*7700))<70,'שריפה אמיתית '+(ms2&&ms2.tdee));
 ok(ENG.measured(tr,Array.from({length:21},(_, i)=>({kcal:i%2?1400:300,target:1430})))===null,'יומן חלקי לא נספר');
+const sm=ENG.smooth(W);ok(sm&&Math.abs(sm.perWeek+.35)<.12,'מגמה מוחלקת '+(sm&&sm.perWeek));ok(sm.now<W[W.length-1].kg+.6&&sm.now>W[W.length-1].kg-.6,'מגמה קרובה לשקילה');
+const sm1=ENG.smooth([...W,{date:'2026-12-19',kg:W[W.length-1].kg+1.5}]);ok(sm1.now-sm.now<.3,'שקילה חריגה אחת לא מקפיצה את המגמה: '+(sm1.now-sm.now));ok(ENG.smooth([])===null&&ENG.smooth([{date:'2026-12-01',kg:66}]).perWeek===null,'מגמה בלי נתונים');
 console.log(fail?`נכשלו ${fail} בדיקות`:'כל הבדיקות עברו');process.exit(fail?1:0);
