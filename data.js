@@ -91,7 +91,8 @@ gouda:{n:'גבינה צהובה 9%',v:[215,30,1,9,0,1,700,5.5],q:'גבינה צ�
 const GI={oats:55,rice:58,quinoa:53,bulgur:48,buckwheat:50,pasta:45,bread:70,pita:62,tortilla:50,ricecake:82,sweetp:61,potato:78,lentil:30,chickpea:35,
  banana:51,apple:36,orange:43,clementine:45,kiwi:50,grapefruit:25,berries:40,dates:50,honey:60,milk:32,pyog:30,greek:30,ppud:35,cottage:30,white:30,carrot:39,
  edamame:18,tofu:15,almond:15,walnut:15,pbutter:14,avocado:10,whey:30,
- schnitzel:55,couscous:65,ptitim:65,cracker:60,corn:52,peas:48,pear:38,grapes:53,watermelon:72,hummus:10,labane:30,eggplant:15,cauli:15,mozz:30};
+ schnitzel:55,couscous:65,ptitim:65,cracker:60,corn:52,peas:48,pear:38,grapes:53,watermelon:72,hummus:10,labane:30,eggplant:15,cauli:15,mozz:30,
+ tomato:15,cucumber:15,pepper:15,onion:15,broccoli:15,zucchini:15,mushroom:15,lettuce:15,spinach:15,cabbage:15,gbeans:15,crushed:30,lemon:20};
 // יחס משקל אחרי בישול למשקל לפני (המשקלים בתפריט הם תמיד לפני בישול)
 const COOK={rice:2.8,quinoa:2.7,bulgur:2.6,buckwheat:2.5,pasta:2.3,lentil:2.4,chicken:.75,pargit:.72,beef:.75,salmon:.82,tilapia:.8,denis:.8,couscous:2.5,ptitim:2.3,hodu:.75,sweetp:.9,potato:.95};
 // כמה מהמוצר שקונים באמת נאכל (דג שלם, שימורים עם נוזל)

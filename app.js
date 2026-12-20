@@ -1,4 +1,4 @@
-const VER='20.12-4';
+const VER='20.12-5';
 'use strict';
 // ===== עזרים =====
 const $=id=>document.getElementById(id);
@@ -209,7 +209,10 @@ function aiJSON(t){t=String(t||'').trim().replace(/^```(?:json)?/,'').replace(/`
  try{return JSON.parse(t)}catch(e){const a=t.indexOf('{'),b=t.lastIndexOf('}');try{return JSON.parse(t.slice(a,b+1))}catch(e2){throw new Error('לא הצלחתי להבין את התשובה. נסה שוב.')}}}
 const gemParts=(content,schema)=>content.map(c=>c.type==='image'?{inline_data:{mime_type:c.source.media_type,data:c.source.data}}:{text:c.text}).concat([{text:'החזר רק JSON תקין, בלי טקסט נוסף ובלי סימוני קוד, בדיוק לפי הסכמה הזו (JSON Schema):\n'+JSON.stringify(schema)}]);
 // שרת מתווך: המפתח יושב בשרת, והטלפון צריך רק קוד גישה קצר. ריק = כבוי
-const AIP='';
+const AIP0='https://tourmaline-cactus-232373.netlify.app/ai';
+let AIP='';try{if(localStorage.getItem('diet-aip')==='1')AIP=AIP0}catch(e){}
+// בודקים פעם בטעינה אם השרת כבר באוויר. עד אז האפליקציה עובדת כרגיל עם מפתח אישי
+fetch(AIP0,{method:'OPTIONS'}).then(r=>{const on=r.status===204;try{localStorage.setItem('diet-aip',on?'1':'0')}catch(e){}if(on!==!!AIP){AIP=on?AIP0:'';if(typeof TAB!=='undefined'&&TAB==='profile')render()}}).catch(()=>{});
 const PASS=()=>{try{return(localStorage.getItem('diet-pass')||'').trim()}catch(e){return''}};
 const aiReady=()=>!!KEY()||!!(AIP&&PASS());
 async function proxyCall(body){let r;try{r=await fetch(AIP,{method:'POST',headers:{'content-type':'application/json','x-diet-pass':PASS()},body:JSON.stringify(body)})}catch(e){throw new Error('אין חיבור לאינטרנט.')}
@@ -462,7 +465,7 @@ function vShop(){const w=pkgWin(),all=weekList(w).filter(x=>FOODS[x.k].q),L=all.
  let h='';
  if(ME.pkg&&ME.pkg.to>=TODAY())h+=`<div class="card"><h2>✅ החבילה של השבוע נקנתה</h2><p class="small">${fmtD(ME.pkg.from)} עד ${fmtD(ME.pkg.to)}${ME.pkg.chain?' · '+esc(ME.pkg.chain):''}${ME.pkg.total?' · '+nis(ME.pkg.total):''}</p><p class="tiny">התפריט בימים האלה נעול למוצרים שקנית. גם "החלף" בתפריט בוחר רק ממה שיש בבית.</p><button class="btn sm" onclick="if(confirm('לבטל את סימון הקנייה?')){ME.pkg=null;save();render()}">ביטול סימון</button></div>`;
  h+=`<div class="card"><h2>📦 החבילה השבועית לסופר</h2><p class="small"><b>${DFULL[wd(w.from)]} ${fmtD(w.from)} עד ${DFULL[wd(w.to)]} ${fmtD(w.to)}</b> · ${L.length} מוצרים · כל מה שצריך לתפריט של השבוע, בקנייה אחת.</p>
- <div class="row" style="flex-wrap:wrap;gap:4px;margin:6px 0"><span class="tiny">יום קניות:</span>${DN.map((d,i)=>`<button class="chip" style="min-width:0;padding:4px 9px" aria-pressed="${shopDay()===i}" onclick="setP('shopDay',${i},1)">${d}</button>`).join('')}</div>`;
+ <div class="row" style="flex-wrap:wrap;gap:4px;margin:6px 0"><span class="tiny">יום קניות:</span>${DN.map((d,i)=>`<button class="chip" style="min-width:0;padding:4px 7px;margin:1px" aria-pressed="${shopDay()===i}" onclick="setP('shopDay',${i},1)">${d}</button>`).join('')}</div>`;
  if(!CART)h+=`<button class="btn pri full" id="prBtn" onclick="showPrices()">₪ כמה תעלה החבילה בכל רשת?</button><p class="tiny" id="cartMsg">המחירים מגיעים מסל הקניות החכם (הורדה של כ-10MB בפעם הראשונה).</p>`;
  else if(!C.length)h+=`<p class="tiny" id="cartMsg">לא מצאתי רשת שיש בה כמעט את כל החבילה. אפשר לשלוח לסל החכם, שמחלק בין רשתות.</p>`;
  else{const top=C.slice(0,4),max=Math.max(...C.filter(x=>!x.miss.length).map(x=>x.t),0);
@@ -474,7 +477,7 @@ function vShop(){const w=pkgWin(),all=weekList(w).filter(x=>FOODS[x.k].q),L=all.
  h+=`<button class="btn full" style="margin-top:8px" onclick="pkgBought()">✅ קניתי את החבילה</button></div>`;
  const groups={};R.forEach(x=>{(groups[GROUP(x.k)]=groups[GROUP(x.k)]||[]).push(x)});
  Object.entries(groups).forEach(([g,xs])=>{h+=`<div class="card"><h2>${g}</h2>${xs.sort((a,b)=>foodScore(b.k).s-foodScore(a.k).s).map(x0=>{const B=sel&&x0.by[sel.i],x=B?{...x0,p:B.p,q:B.q}:x0,f=FOODS[x.k],S=foodScore(x.k),v=B&&B.v;
-  return `<div class="prod">${scoreEl(S.s)}<div class="grow" onclick="whySheet('${x.k}')"><div class="t">${esc(x.p?x.p[1]:f.n)}</div><div class="tiny">${unitTxt(x)} · לתפריט: ${amountTxt(x.k,x.g)}</div></div>${v?`<div class="price">${nis(v*x.q)}</div>`:''}<button class="btn sm" title="יש בבית" aria-label="יש לי בבית" onclick="togPantry('${x.k}')">🏠</button></div>`}).join('')}</div>`});
+  return `<div class="prod">${scoreEl(S.s)}<div class="grow" onclick="whySheet('${x.k}')"><div class="t">${esc(x.p?x.p[1]:f.n)}</div><div class="tiny">${x.p?`${unitTxt(x)} · לתפריט: ${amountTxt(x.k,x.g)}`:`לשבוע: ${amountTxt(x.k,x.g)}`}</div></div>${v?`<div class="price">${nis(v*x.q)}</div>`:''}<button class="btn sm" title="יש בבית" aria-label="יש לי בבית" onclick="togPantry('${x.k}')">🏠 יש</button></div>`}).join('')}</div>`});
  if(H.length)h+=`<div class="card"><h2>🏠 יש בבית (לא בחבילה)</h2><p class="tiny">מוצרים שתמיד יש לכם. לחיצה מחזירה לחבילה.</p><div>${H.map(x=>`<button class="chip" onclick="togPantry('${x.k}')">${esc(FOODS[x.k].n)} ↩</button>`).join('')}</div></div>`;
  else h+=`<p class="tiny" style="text-align:center">🏠 ליד מוצר = "יש לי בבית", והוא יוצא מהחבילה בכל שבוע.</p>`;
  h+=`<div class="card"><h2>🏷️ ציון למוצר מהמדף</h2><p class="muted small">צלם את טבלת הערכים התזונתיים של מוצר כלשהו, ותקבל ציון אישי.</p><button class="btn full" onclick="labelSheet()">📷 צלם תווית</button></div>`;
@@ -514,7 +517,7 @@ async function labelGo(file){const o=$('lblOut');o.innerHTML='<p><span class="sp
 function vMetrics(){let h=`<div class="seg" style="margin-top:10px"><button aria-pressed="${mtab==='labs'}" onclick="mtab='labs';render()">🩸 בדיקות</button><button aria-pressed="${mtab==='g'}" onclick="mtab='g';render()">📈 סוכר</button><button aria-pressed="${mtab==='w'}" onclick="mtab='w';render()">⚖️ משקל</button><button aria-pressed="${mtab==='n'}" onclick="mtab='n';render()">🩺 הערות</button></div>`;
  if(mtab==='labs'){const L=latest(),all=Object.values(L);const ld=lastLabDate();
   h+=`<div class="card"><h2>🩸 הבדיקות שלי</h2>${ld?`<p class="muted small">עדכון אחרון: ${fmtD(ld)}.${ld.slice(0,4)} · ${all.filter(e=>stOf(e)!=='ok').length} ערכים מחוץ לטווח</p>`:'<p class="muted">עוד אין בדיקות.</p>'}
-  <div class="grid2"><button class="btn pri" onclick="labPhotoSheet()">📷 צלם בדיקה</button><button class="btn" onclick="labManualSheet()">✍️ הזנה ידנית</button></di</div><button class="btn full" style="margin-top:10px" onclick="reportSheet()">📄 דוח לרופא / לדיאטנית</button></div>`;
+  <div class="grid2"><button class="btn pri" onclick="labPhotoSheet()">📷 צלם בדיקה</button><button class="btn" onclick="labManualSheet()">✍️ הזנה ידנית</button></di</div><button class="btn" style="grid-column:1/-1" onclick="reportSheet()">📄 דוח לרופא / לדיאטנית</button></div>`;
   const order=['סוכר','שומנים','הורמונים','ויטמינים','דם','כבד','כליות','מלחים','חלבון','דלקת','ספירת דם','אחר'],G={};
   all.forEach(e=>{const g=labDef(e.k)?.g||e.g||'אחר';(G[g]=G[g]||[]).push(e)});
   order.filter(g=>G[g]).forEach(g=>{const rk={hi:0,lo:0,bd:1,ok:2},xs=G[g].sort((a,b)=>rk[stOf(a)]-rk[stOf(b)]);
@@ -535,10 +538,10 @@ function vMetrics(){let h=`<div class="seg" style="margin-top:10px"><button aria
   <div class="kv"><span>חלבון</span><b>${T.protein} ג׳</b></div><div class="kv"><span>שומן / פחמימות</span><b>${T.fat} / ${T.carbs} ג׳</b></div>${T.ckd?'<div class="note medn">יעד החלבון הוגבל בגלל תפקוד הכליות. '+MD+'</div>':''}</div>`}
  $('view').innerHTML=h}
 function labEl(e){const R=rangeOf(e),s=stOf(e),d=labDef(e.k);let pos=50;
- if(R.lo!=null&&R.hi!=null&&R.hi>R.lo&&R.hi<1e4)pos=18+(e.v-R.lo)/(R.hi-R.lo)*64;else if(R.hi!=null)pos=e.v>R.hi?90:40;pos=Math.max(3,Math.min(97,pos));
+ if(R.lo!=null&&R.hi!=null&&R.hi>R.lo&&R.hi<1e4)pos=18+(e.v-R.lo)/(R.hi-R.lo)*64;else if(R.hi!=null)pos=e.v>R.hi?90:40;if(R.hi!=null&&e.v>R.hi)pos=R.bh!=null&&e.v<=R.bh?83+(e.v-R.hi)/((R.bh-R.hi)||1)*8:95;if(R.lo!=null&&e.v<R.lo)pos=R.bl!=null&&e.v>=R.bl?17-(R.lo-e.v)/((R.lo-R.bl)||1)*8:5;pos=Math.max(3,Math.min(97,pos));
  const hist=ME.labs.map(t=>({d:t.date,e:t.tests.find(x=>(x.k||x.n)===(e.k||e.n))})).filter(x=>x.e).sort((a,b)=>a.d<b.d?-1:1);
  const lbl={ok:'תקין',hi:'גבוה',lo:'נמוך',bd:'גבולי'}[s];
- return `<div class="lab"><div class="row"><div class="grow"><b>${esc(d?.n||e.n)}</b><div class="tiny">${R.lo!=null?R.lo:''}${R.lo!=null&&R.hi!=null&&R.hi<1e4?' - ':''}${R.hi!=null&&R.hi<1e4?R.hi:''} ${esc(e.u||d?.u||'')}</div></div>
+ return `<div class="lab"><div class="row"><div class="grow"><b>${esc(d?.n||e.n)}</b><div class="tiny"><bdi dir="ltr">${R.lo!=null?R.lo:''}${R.lo!=null&&R.hi!=null&&R.hi<1e4?' – ':''}${R.hi!=null&&R.hi<1e4?R.hi:''}</bdi> ${esc(e.u||d?.u||'')}</div></div>
  <span class="val">${e.v}</span> <span class="st ${s}">${lbl}</span></div>${R.lo!=null||R.hi!=null?`<div class="rng"><i style="right:${pos}%"></i></div>`:''}
  ${hist.length>1?`<div class="tiny">מגמה: ${hist.map(x=>`${fmtD(x.d)}: <b>${x.e.v}</b>`).join(' ← ')}</div>`:''}
  ${s!=='ok'&&d?`<div class="small muted" style="margin-top:4px">${esc(+e.v>R.hi?d.hiT||'':d.loT||'')} ${(d.hiT||d.loT)?MD:''}</div>`:''}</div>`}
@@ -804,7 +807,7 @@ function reportHTML(){const X=reportData(),p=X.p,row=(a,b)=>b?`<tr><th style="wi
  return `<h1>סיכום תזונה ומדדים${p.name?': '+esc(p.name):''}</h1><div class="g">הופק ב-${fmtD(X.t)}.${X.t.slice(0,4)} מהאפליקציה "הדיאטה שלי". זה סיכום של נתונים שהוזנו על ידי המשתמש ושל חישובי האפליקציה, ולא מסמך רפואי.</div>
  <h2>פרטים</h2><table>${row('גיל / מין',`${p.age||'—'} · ${p.sex==='m'?'גבר':'אישה'}`)}${row('גובה',p.h?p.h+' ס"מ':'')}${row('משקל (מגמה מוחלקת)',`${r(X.kg,1)} ק"ג${X.bmi?` · BMI ${r(X.bmi,1)}`:''}`)}${row('אחוז שומן',+p.fat?p.fat+'%':'')}${row('היקף מותניים',X.waist?`${X.waist.waist} ס"מ (${fmtD(X.waist.date)})`:'')}${row('מטרה',`${GO[p.goal]||''}${+p.goalW?` · יעד ${p.goalW} ק"ג`:''}`)}${row('שינה',+p.sleep?p.sleep+' שעות בלילה':'')}
  ${row('אבחנות',(p.diag||[]).map(k=>esc(DIAG[k]?.n||k)).join(', '))}${row('תרופות',(p.meds||[]).map(esc).join(', '))}${row('אלרגיות / הימנעות',(p.allergy||[]).map(k=>esc(ALLERGY[k]||k)).join(', '))}</table>
- ${X.labs.length?`<h2>בדיקות דם</h2><table><tr><th>בדיקה</th><th>ערך</th><th>טווח</th><th>מצב</th><th>תאריך</th><th>קודם</th></tr>${X.labs.filter(l=>l.s!=='ok').map(l=>`<tr><td>${esc(l.n)}</td><td class="${l.s!=='ok'?'flag':''}">${l.v} ${esc(l.u)}</td><td>${l.rg}</td><td class="${l.s!=='ok'?'flag':''}">${LB[l.s]}</td><td>${fmtD(l.date)}.${l.date.slice(2,4)}</td><td>${l.prev}</td></tr>`).join('')}</table>${X.labs.some(l=>l.s==='ok')?`<p style="margin:8px 0 0"><b>בטווח התקין:</b> ${X.labs.filter(l=>l.s==='ok').map(l=>`${esc(l.n)} ${l.v}`).join(' · ')}</p>`:''}`:''}
+ ${X.labs.length?`<h2>בדיקות דם</h2><table><tr><th>בדיקה</th><th>ערך</th><th>טווח</th><th>מצב</th><th>תאריך</th><th>קודם</th></tr>${X.labs.filter(l=>l.s!=='ok').map(l=>`<tr><td>${esc(l.n)}</td><td class="${l.s!=='ok'?'flag':''}">${l.v} ${esc(l.u)}</td><td><bdi dir="ltr">${l.rg}</bdi></td><td class="${l.s!=='ok'?'flag':''}">${LB[l.s]}</td><td>${fmtD(l.date)}.${l.date.slice(2,4)}</td><td>${l.prev}</td></tr>`).join('')}</table>${X.labs.some(l=>l.s==='ok')?`<p style="margin:8px 0 0"><b>בטווח התקין:</b> ${X.labs.filter(l=>l.s==='ok').map(l=>`${esc(l.n)} ${l.v}`).join(' · ')}</p>`:''}`:''}
  ${X.S&&X.S.pts.length>1?`<h2>משקל</h2><table>${row('שקילות',`${X.S.pts.length} שקילות על פני ${Math.round(X.S.span)} ימים`)}${row('התחלה ← עכשיו',`${X.S.pts[0].kg} ← ${r(X.S.now,1)} ק"ג (מגמה)`)}${row('קצב',X.S.perWeek!=null?`<bdi dir="ltr">${X.S.perWeek>0?'+':'−'}${Math.abs(r(X.S.perWeek,2))}</bdi> ק"ג בשבוע`:'אין עדיין מספיק שקילות')}</table>`:''}
  <h2>התוכנית היומית</h2><table>${row(`שריפה במנוחה (${+p.fat>0?'Katch-McArdle':'Mifflin-St Jeor'})`,X.rest.bmr+' קק"ל')}${row('שריפה יומית בלי אימונים',`${X.rest.base} קק"ל${+p.steps?` (לפי ${(+p.steps).toLocaleString('en-US')} צעדים)`:''}`)}${row(X.rest.def>=0?'גירעון מתוכנן':'עודף מתוכנן',Math.abs(X.rest.def)+' קק"ל')}${row('כיוונון מהמעקב השבועי',(ME.adj||0)+' קק"ל')}${row('רצפה בטוחה',X.rest.floor+' קק"ל')}
  ${row('יעד ביום מנוחה',`<b>${X.rest.kcal} קק"ל</b> · חלבון ${X.rest.protein} ג׳ · שומן ${X.rest.fat} ג׳ · פחמימות ${X.rest.carbs} ג׳`)}${X.wk?row('יעד ביום אימון',`<b>${X.wk.kcal} קק"ל</b> · פחמימות ${X.wk.carbs} ג׳`):''}
