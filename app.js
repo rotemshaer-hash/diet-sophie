@@ -1,4 +1,4 @@
-const VER='20.12-6';
+const VER='20.12-7';
 'use strict';
 // ===== עזרים =====
 const $=id=>document.getElementById(id);
@@ -145,11 +145,15 @@ function slotsForOld(d){const W=dayWorkouts(d);if(!W.length)return['b','l','s','
  // אימון קצר עם סוכר גבוה: לא צריך פחמימה לפני, רק חלבון אחרי
  const net=W.reduce((a,w)=>a+burn(w,+P().w||70).net,0);return sugarIssue()&&net<250?['b','l','post','d']:['b','l','pre','post','d']}
 const SLOT={b:'ארוחת בוקר',l:'ארוחת צהריים',d:'ארוחת ערב',s:'ביניים',pre:'לפני אימון',post:'אחרי אימון',x:'תוספת חלבון'};
-function pickMeal(slot,avoid,d){let all=MEALS.filter(m=>m.s.includes(slot)&&mealOK(m)&&slotOK(m,slot));
+// כל המנות שמתאימות לארוחה הזו ביום הזה. strict: אחרי קניית החבילה, רק מנות מהמוצרים שנקנו
+function poolFor(slot,d,strict){let all=MEALS.filter(m=>m.s.includes(slot)&&mealOK(m)&&slotOK(m,slot));
  {const e=all.filter(simpleOK);if(e.length)all=e}
  if(slot==='l'&&d&&lunchMode(d)==='buy'){const e=all.filter(m=>BUY.has(m.id));if(e.length)all=e}else{all=all.filter(m=>!BUY.has(m.id));if(slot==='l'&&d&&boxDay(d)){const e=all.filter(m=>BOX.has(m.id));if(e.length)all=e}}
  if(slot==='b'&&d&&quickB(d)){const lv=levo(),e=all.filter(m=>(PREP[m.id]||99)<=5&&!(lv&&m.i.some(([k])=>FOODS[k].t.some(t=>t==='dairy'||t==='soy'))));if(e.length)all=e}
- if(d&&locked(d)){const H=new Set([...ME.pkg.keys,...(P().pantry||[])]);const e=all.filter(m=>BUY.has(m.id)||m.i.every(([k])=>H.has(k)));if(e.length)all=e}
+ if(d&&locked(d)){const H=new Set([...ME.pkg.keys,...(P().pantry||[])]);const e=all.filter(m=>BUY.has(m.id)||m.i.every(([k])=>H.has(k)));if(e.length||strict)all=e}
+ if(slot==='b'&&levo()){const free=all.filter(m=>!m.i.some(([k])=>FOODS[k].t.some(t=>t==='dairy'||t==='soy')));if(free.length||strict)all=free}
+ return all}
+function pickMeal(slot,avoid,d){let all=poolFor(slot,d);
  let pool=all.filter(m=>!avoid.has(m.id));
  // לבותירוקסין: ארוחת הבוקר בלי מוצרי חלב וסויה, כי סידן וסויה מפריעים לספיגת התרופה
  if(slot==='b'&&levo()){const free=m=>!m.i.some(([k])=>FOODS[k].t.some(t=>t==='dairy'||t==='soy'));const nb=pool.filter(free);pool=nb.length?nb:all.filter(free)}
@@ -374,7 +378,7 @@ const noteEl=n=>`<div class="note${n.md?' medn':''}"><b>${esc(n.h)}</b>${esc(n.t
 function mealRow(day,m,i,check){const M=mealById(m.id);if(!M)return'';const N=ENG.nut(m.a),n={k:r(N.k),p:r(N.p)},key=day.date+'#'+i,done=ME.log.some(x=>x.pk===key),sg=sugarIssue();
  return `<div class="meal"><div class="em">${M.e}</div><div class="grow"><div class="slot">${(t=>t.t!=null?ENG.M2T(t.t)+' · ':'')(mealTime(day,m))}${SLOT[m.slot]}${mealTime(day,m).post?' · אחרי האימון':''}${m.left?' · ♻️ מהסיר של אתמול':BUY.has(M.id)?' · 🛍️ קונים בעבודה':PREP[M.id]?` · ⏱ ${PREP[M.id]} דק׳`:''}</div><div class="t">${esc(M.n)}</div>
  <div class="k">${n.k} קל׳ · ${n.p} ג׳ חלבון · ${r(N.c)} ג׳ פחמימה${sg?` · <span style="color:${N.gl<(ENG.MAIN.has(m.slot)?20:12)?'var(--ok)':'var(--warn)'}">עומס סוכר ${glTxt(N.gl,ENG.MAIN.has(m.slot))}</span>`:''}</div><div class="ing">${m.a.map(([k,g])=>`${amountTxt(k,g)} ${esc(FOODS[k].n.replace(/ \(.*\)/,''))}${cookedTxt(k,g)}`).join(' · ')}</div>
- ${BUY.has(M.id)?`<div class="tiny" style="margin-top:4px">${BUYTIP} הכמויות כאן הן הערכה.</div>`:''}${check?'':`<button class="btn sm" style="margin-top:8px" onclick="reroll('${day.date}',${i})">🔄 החלף</button>`}</div>
+ ${BUY.has(M.id)?`<div class="tiny" style="margin-top:4px">${BUYTIP} הכמויות כאן הן הערכה.</div>`:''}${done||inTrip(day.date)?'':(A=>A.length?`<div class="alts"><span class="tiny">או במקום:</span>${A.map(o=>{const X=mealById(o.id);return `<button onclick="pickAlt('${day.date}',${i},'${o.id}')"><span>${X.e}</span><b>${esc(X.n)}</b><em class="tnum">${r(o.N.k)} קל׳ · ${r(o.N.p)} ג׳ חלבון</em></button>`}).join('')}<button class="more" onclick="altSheet('${day.date}',${i})">כל האפשרויות ←</button></div>`:'')(altsFor(day.date,i,2))}</div>
  ${check?`<button class="done" aria-pressed="${done}" onclick="toggleEat('${day.date}',${i})" aria-label="אכלתי">✓</button>`:''}</div>`}
 function toggleEat(d,i){const key=d+'#'+i,ex=ME.log.find(x=>x.pk===key);if(ex)ME.log=ME.log.filter(x=>x!==ex);else{const day=ME.plan.days.find(x=>x.date===d),m=day.meals[i],M=mealById(m.id),N=ENG.nut(m.a),n={k:r(N.k),p:r(N.p)};
  ME.log.push({id:'l'+Date.now(),pk:key,mid:M.id,date:d,at:Date.now(),name:M.n,k:n.k,p:n.p,src:'plan'})}save();render()}
@@ -433,6 +437,26 @@ function vMenu(){const days=ME.plan.days;selDay=selDay&&days.some(x=>x.date===se
   ${inTrip(selDay)?`<div class="note"><b>🏖️ יום חופשה</b>אין תפריט קבוע ביום הזה. במסך "היום" יש כללים קצרים, צילום צלחת וצילום תפריט של מסעדה.</div>`:ordered(day).map(([m,i])=>mealRow(day,m,i,false)).join('')}</div>`;
  h+=`<button class="btn full" onclick="if(confirm('לבנות תפריט חדש לשבועיים הקרובים?')){buildWeek(1);render()}">✨ תפריט חדש</button>`;
  $('view').innerHTML=h}
+// מקור החלבון העיקרי במנה, כדי שהאפשרויות יהיו שונות זו מזו באמת
+const mainP=m=>{let b='',bp=-1;m.i.forEach(([k,g])=>{const p=FOODS[k].v[1]*g;if(p>bp){bp=p;b=k}});return b};
+let ALTC={};
+function altsFor(d,i,n=3){const day=ME.plan.days.find(x=>x.date===d),m=day&&day.meals[i];if(!m)return[];const T=targets(d);
+ const ck=[d,i,day.meals.map(x=>x.id).join(),T.kcal,T.protein,n,ME.pkg?ME.pkg.to:''].join('|');if(ALTC[ck])return ALTC[ck];
+ const slot=m.slot==='x'?'s':m.slot,inDay=new Set(day.meals.map(x=>x.id)),di=ME.plan.days.indexOf(day);
+ const recent=new Set(ME.plan.days.slice(Math.max(0,di-2),di).flatMap(x=>x.meals.map(y=>y.id)));
+ const cur=mealById(m.id),used=new Set([cur&&mainP(cur)]);
+ const pool=poolFor(slot,d,true).filter(x=>!inDay.has(x.id)).map(x=>({x,s:mealScore(x)+stapleBonus(x)-(recent.has(x.id)?15:0)})).sort((a,b)=>b.s-a.s);
+ const pick=[];for(const pass of[0,1])for(const c of pool){if(pick.length>=n)break;if(pick.includes(c.x))continue;const mp=mainP(c.x);if(!pass&&used.has(mp))continue;used.add(mp);pick.push(c.x)}
+ const out=pick.map(x=>{const c={date:d,meals:day.meals.map(y=>({id:y.id,slot:y.slot,auto:y.auto,left:y.left}))};c.meals[i].id=x.id;c.meals[i].left=0;fitDay(c);
+  const f=c.meals.find(y=>y.id===x.id)||{a:x.i};return{id:x.id,a:f.a,N:ENG.nut(f.a)}});
+ return ALTC[ck]=out}
+function pickAlt(d,i,id){const day=ME.plan.days.find(x=>x.date===d),m=day.meals[i];m.id=id;m.left=0;fitDay(day);save();closeSheet();render();toast('הוחלף. הכמויות של היום עודכנו כדי להישאר ביעד')}
+function altSheet(d,i){const day=ME.plan.days.find(x=>x.date===d),m=day.meals[i],M=mealById(m.id),A=altsFor(d,i,6),N=ENG.nut(m.a);
+ const row=(x,a,Nn,now)=>`<div class="note"${now?' style="border-color:var(--acc2)"':''}><div class="row" style="align-items:flex-start"><span style="font-size:26px">${x.e}</span><div class="grow"><b>${esc(x.n)}</b><div class="small muted tnum">${r(Nn.k)} קל׳ · ${r(Nn.p)} ג׳ חלבון${PREP[x.id]?` · ⏱ ${PREP[x.id]} דק׳`:BUY.has(x.id)?' · 🛍️ קונים':''}</div>
+  <div class="tiny" style="margin-top:3px">${a.map(([k,g])=>`${amountTxt(k,g)} ${esc(FOODS[k].n.replace(/ \(.*\)/,''))}`).join(' · ')}</div></div></div>
+  ${now?'<div class="tiny" style="margin-top:6px">✓ זה מה שבתפריט עכשיו</div>':`<button class="btn pri full sm" style="margin-top:8px" onclick="pickAlt('${d}',${i},'${x.id}')">לבחור את זה</button>`}</div>`;
+ openSheet(`<h2>אפשרויות ל${SLOT[m.slot]}</h2><p class="muted small">כל האפשרויות כבר מחושבות בכמויות שמשאירות את היום ביעד הקלוריות והחלבון.${locked(d)?' בגלל שהחבילה כבר נקנתה, מוצגות רק מנות מהמוצרים שיש בבית.':''}</p>
+ ${row(M,m.a,N,1)}${A.map(o=>row(mealById(o.id),o.a,o.N,0)).join('')||'<p class="muted">אין כרגע אפשרויות נוספות שמתאימות לארוחה הזו.</p>'}`)}
 function reroll(d,i){const day=ME.plan.days.find(x=>x.date===d),m=day.meals[i];seed=hash(d+i+Date.now());
  const nm=pickMeal(m.slot==='x'?'s':m.slot,new Set(day.meals.map(x=>x.id)),d);if(nm){m.id=nm.id;m.left=0;fitDay(day);save();render()}}
 
