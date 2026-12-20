@@ -84,6 +84,7 @@ gouda:{n:'גבינה צהובה 9%',v:[215,30,1,9,0,1,700,5.5],q:'גבינה צ�
  pear:{n:'אגס',v:[57,.4,15,.1,3.1,10,1,0],q:'אגסים',u:170,uName:'אגס',t:['vegan']},
  grapes:{n:'ענבים',v:[69,.7,18,.2,.9,15.5,2,.1],q:'ענבים',t:['vegan']},
  watermelon:{n:'אבטיח',v:[30,.6,7.5,.2,.4,6,1,0],q:'אבטיח',t:['vegan']},
+ darkchoc:{n:'שוקולד מריר 70%',v:[600,8,46,43,11,24,10,24],q:'שוקולד מריר 70%',t:['vegan']},
  whey:{n:'אבקת חלבון',v:[380,75,8,5,0,4,300,2],q:'אבקת חלבון',t:['dairy','opt']},
 };
 
@@ -91,7 +92,7 @@ gouda:{n:'גבינה צהובה 9%',v:[215,30,1,9,0,1,700,5.5],q:'גבינה צ�
 const GI={oats:55,rice:58,quinoa:53,bulgur:48,buckwheat:50,pasta:45,bread:70,pita:62,tortilla:50,ricecake:82,sweetp:61,potato:78,lentil:30,chickpea:35,
  banana:51,apple:36,orange:43,clementine:45,kiwi:50,grapefruit:25,berries:40,dates:50,honey:60,milk:32,pyog:30,greek:30,ppud:35,cottage:30,white:30,carrot:39,
  edamame:18,tofu:15,almond:15,walnut:15,pbutter:14,avocado:10,whey:30,
- schnitzel:55,couscous:65,ptitim:65,cracker:60,corn:52,peas:48,pear:38,grapes:53,watermelon:72,hummus:10,labane:30,eggplant:15,cauli:15,mozz:30,
+ schnitzel:55,couscous:65,ptitim:65,cracker:60,corn:52,peas:48,pear:38,grapes:53,watermelon:72,hummus:10,labane:30,eggplant:15,cauli:15,mozz:30,darkchoc:25,
  tomato:15,cucumber:15,pepper:15,onion:15,broccoli:15,zucchini:15,mushroom:15,lettuce:15,spinach:15,cabbage:15,gbeans:15,crushed:30,lemon:20};
 // יחס משקל אחרי בישול למשקל לפני (המשקלים בתפריט הם תמיד לפני בישול)
 const COOK={rice:2.8,quinoa:2.7,bulgur:2.6,buckwheat:2.5,pasta:2.3,lentil:2.4,chicken:.75,pargit:.72,beef:.75,salmon:.82,tilapia:.8,denis:.8,couscous:2.5,ptitim:2.3,hodu:.75,sweetp:.9,potato:.95};
@@ -102,6 +103,11 @@ const STEP={pear:.5,bread:.5,pita:.5,tortilla:.5,banana:.5,apple:.5};
 
 // ארוחות. s: סוג (b=בוקר l=צהריים d=ערב s=ביניים pre=לפני אימון post=אחרי אימון). i: [מזון, גרם]
 const MEALS=[
+ {id:'choco',n:'שוקולד מריר 70% ושקדים',e:'🍫',s:['s'],i:[['darkchoc',20],['almond',10]]},
+ {id:'chocyog',n:'יוגורט יווני עם פירות יער ושוקולד מריר מגורר',e:'🍫',s:['s'],i:[['greek',150],['berries',80],['darkchoc',10]]},
+ {id:'bakedap',n:'תפוח אפוי בקינמון עם יוגורט יווני',e:'🍎',s:['s'],i:[['apple',180],['greek',100]]},
+ {id:'frozban',n:'בננה קפואה עם חמאת בוטנים',e:'🍌',s:['s'],i:[['banana',60],['pbutter',10]]},
+ {id:'dateal',n:'תמר עם חמאת בוטנים',e:'🌴',s:['s'],i:[['dates',24],['pbutter',10]]},
  {id:'schnitz',n:'שניצל אפוי, פתיתים וסלט',e:'🍗',s:['l','d'],i:[['schnitzel',150],['ptitim',45],['cucumber',100],['tomato',100],['oil',5]]},
  {id:'schnpita',n:'שניצל אפוי בחצי פיתה מלאה עם חומוס וירקות',e:'🥙',s:['l','d'],i:[['schnitzel',140],['pita',30],['hummus',25],['cucumber',80],['tomato',80]]},
  {id:'hodurice',n:'חזה הודו במחבת, אורז ואפונה',e:'🍚',s:['l','d'],i:[['hodu',150],['rice',55],['peas',80],['onion',40],['oil',8]]},
@@ -267,7 +273,22 @@ const BOX=new Set(['schnitz','schnpita','hodurice','couschick','cornsal','sabich
 // מנות מבושלות: מה שנשאר מארוחת הערב הופך לצהריים של מחר
 const COOKED=new Set(['schnitz','hodurice','couschick','chickrice','kofta','pargit','bolo','chickpasta','pastatuna','ricebeef','majadra','tofu']);
 // זמן הכנה בדקות
-const PREP={schnitz:25,schnpita:20,hodurice:25,couschick:30,cornsal:5,sabich:25,labtoast:5,mozsal:10,omcauli:20,grkbowl:3,grkapple:3,grkveg:5,eggsgo:2,shak:15,omelet:10,toast:10,eggav:5,omveg:10,chickrice:25,kofta:35,pargit:35,bolo:30,greek:10,wrap:15,israeli:5,cottuna:5,chickpasta:20,pastatuna:15,ricebeef:25,sandtuna:5,sandturk:5,chicksal:15,toastch:5,eggtoast:5,tunatoast:5,yogbowl:3,post2:3,post3:3,post4:5,post5:10};
+const PREP={choco:1,chocyog:3,bakedap:10,frozban:2,dateal:1,schnitz:25,schnpita:20,hodurice:25,couschick:30,cornsal:5,sabich:25,labtoast:5,mozsal:10,omcauli:20,grkbowl:3,grkapple:3,grkveg:5,eggsgo:2,shak:15,omelet:10,toast:10,eggav:5,omveg:10,chickrice:25,kofta:35,pargit:35,bolo:30,greek:10,wrap:15,israeli:5,cottuna:5,chickpasta:20,pastatuna:15,ricebeef:25,sandtuna:5,sandturk:5,chicksal:15,toastch:5,eggtoast:5,tunatoast:5,yogbowl:3,post2:3,post3:3,post4:5,post5:10};
 // ארוחות שקונים מוכנות בעבודה: הכמויות הן הערכה, והן לא נכנסות לרשימת הקניות
 const BUY=new Set(['buyschn','buychick','buytuna','buyegg','buysand','buygrill']);
 const BUYTIP='איך לבחור: חלבון בגודל כף יד (עוף, טונה או ביצים), הרבה ירקות, רוטב בצד (כף שמן זית או טחינה), ופחמימה אחת קטנה. בלי קרוטונים, בלי רוטב מתוק, ובלי שתייה ממותקת.';
+
+// מתוק עם מעט סוכר: לשימוש בכפתור "בא לי משהו מתוק"
+const SWEET=new Set(['choco','chocyog','bakedap','frozban','dateal','grkbowl','grkapple','yogbowl','yogfruit','ppud','pearnuts','post3','yogapple','apple']);
+// אוכל בחוץ: מה הכי כדאי להזמין. הקלוריות והחלבון הם הערכה למנה רגילה בישראל
+const EATOUT=[
+ {n:'שווארמה / פלאפל',e:'🥙',ok:[['שווארמה עוף בצלחת עם סלטים וחצי פיתה, בלי צ׳יפס',550,40],['שיפודי פרגית בצלחת עם סלטים',500,45],['פלאפל בחצי פיתה עם הרבה סלט',450,13]],no:['לאפה מלאה (כ-900 קלוריות)','צ׳יפס בפנים','יותר מכף טחינה'],tip:'מבקשים צלחת במקום לאפה, טחינה בצד, ומתחילים מהסלטים.'},
+ {n:'סושי',e:'🍣',ok:[['8 יחידות סשימי וסלט ירקות או אצות',350,35],['רול אחד (8 יחידות) וסשימי',450,30],['מרק מיסו ואדממה',200,14]],no:['טמפורה ורולים מטוגנים','רטב טריאקי ומיונז חריף','יותר משני רולים'],tip:'האורז בסושי מהיר לסוכר: רול אחד, והשאר סשימי או ירקות.'},
+ {n:'פיצה',e:'🍕',ok:[['2 משולשים דקים עם ירקות וסלט גדול לפני',550,22],['משולש אחד וסלט עם טונה או ביצה',450,25]],no:['בצק עבה או שוליים ממולאים','תוספות של נקניק','שתייה מתוקה'],tip:'אוכלים קודם סלט, ואז פיצה. השוליים הם כמעט רק בצק.'},
+ {n:'המבורגר',e:'🍔',ok:[['המבורגר בלי לחמנייה, על סלט גדול',480,38],['המבורגר בלחמנייה, סלט בצד במקום צ׳יפס',700,40]],no:['צ׳יפס וטבעות בצל','רטבים מתוקים','דאבל בורגר'],tip:'מחליפים צ׳יפס בסלט. אפשר לאכול חצי לחמנייה.'},
+ {n:'בית קפה',e:'☕',ok:[['שקשוקה עם פרוסת לחם וסלט',450,22],['סלט עם חזה עוף או טונה, רוטב בצד',450,35],['כריך מחיטה מלאה עם ביצה או טונה',450,25]],no:['מאפים וקרואסון','מיץ סחוט','ארוחת בוקר זוגית לבד (כ-900 קלוריות)'],tip:'ארוחת בוקר ישראלית: אוכלים את הביצה והסלט, ומשאירים חצי מהלחם ומהממרחים.'},
+ {n:'מסעדה איטלקית',e:'🍝',ok:[['דג או עוף בגריל עם ירקות',500,45],['חצי מנת פסטה ברוטב עגבניות וסלט',550,18]],no:['רטבי שמנת','לחם עם שמן לפני האוכל','ריזוטו'],tip:'לוקחים לחם אחד או מוותרים, ומבקשים ירקות במקום תוספת.'},
+ {n:'אסייתית / מוקפץ',e:'🥡',ok:[['מוקפץ עוף וירקות עם חצי מנת אורז',600,40],['מרק עוף אסייתי',350,25]],no:['מטוגן (עוף קריספי, אגרול)','צ׳ילי מתוק וטריאקי','מנה שלמה של נודלס'],tip:'מבקשים פחות רוטב, ויותר ירקות במקום חצי מהאורז.'},
+ {n:'ארוחת שישי משפחתית',e:'🕯️',ok:[['צלחת: חצי ירקות, רבע עוף או בשר, רבע אורז או תפוחי אדמה',650,40],['פרוסת חלה אחת',150,4],['קינוח: פרי או ביס קטן',100,1]],no:['להתחיל מהחלה והמטבלים','מנה שנייה','שתייה מתוקה'],tip:'מנה אחת, מסודרת בצלחת. מתחילים מהסלטים.'},
+ {n:'אירוע / חתונה',e:'🥂',ok:[['מנה עיקרית בשר או דג עם ירקות, בלי לחם',650,45],['ראשונות: סלטים ומעט חומוס',250,6]],no:['להגיע רעבים','קבלת פנים מטוגנת','קינוח מלא'],tip:'אוכלים משהו עם חלבון לפני שיוצאים. מים בין כל משקה.'}
+];
