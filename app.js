@@ -1,4 +1,4 @@
-const VER='20.12-8';
+const VER='21.12-1';
 'use strict';
 // ===== עזרים =====
 const $=id=>document.getElementById(id);
@@ -381,7 +381,7 @@ const noteEl=n=>`<div class="note${n.md?' medn':''}"><b>${esc(n.h)}</b>${esc(n.t
 function mealRow(day,m,i,check){const M=mealById(m.id);if(!M)return'';const N=ENG.nut(m.a),n={k:r(N.k),p:r(N.p)},key=day.date+'#'+i,done=ME.log.some(x=>x.pk===key),sg=sugarIssue();
  return `<div class="meal"><div class="em">${M.e}</div><div class="grow"><div class="slot">${(t=>t.t!=null?ENG.M2T(t.t)+' · ':'')(mealTime(day,m))}${SLOT[m.slot]}${mealTime(day,m).post?' · אחרי האימון':''}${m.left?' · ♻️ מהסיר של אתמול':BUY.has(M.id)?' · 🛍️ קונים בעבודה':PREP[M.id]?` · ⏱ ${PREP[M.id]} דק׳`:''}</div><div class="t">${esc(M.n)}</div>
  <div class="k">${n.k} קל׳ · ${n.p} ג׳ חלבון · ${r(N.c)} ג׳ פחמימה${sg?` · <span style="color:${N.gl<(ENG.MAIN.has(m.slot)?20:12)?'var(--ok)':'var(--warn)'}">עומס סוכר ${glTxt(N.gl,ENG.MAIN.has(m.slot))}</span>`:''}</div><div class="ing">${m.a.map(([k,g])=>`${amountTxt(k,g)} ${esc(FOODS[k].n.replace(/ \(.*\)/,''))}${cookedTxt(k,g)}`).join(' · ')}</div>
- ${BUY.has(M.id)?`<div class="tiny" style="margin-top:4px">${BUYTIP} הכמויות כאן הן הערכה.</div>`:''}${done||inTrip(day.date)?'':(A=>A.length?`<div class="alts"><span class="tiny">או במקום:</span>${A.map(o=>{const X=mealById(o.id);return `<button onclick="pickAlt('${day.date}',${i},'${o.id}')"><span>${X.e}</span><b>${esc(X.n)}</b><em class="tnum">${r(o.N.k)} קל׳ · ${r(o.N.p)} ג׳ חלבון</em></button>`}).join('')}<button class="more" onclick="altSheet('${day.date}',${i})">כל האפשרויות ←</button></div>`:'')(altsFor(day.date,i,2))}</div>
+ ${BUY.has(M.id)?`<div class="tiny" style="margin-top:4px">${BUYTIP} הכמויות כאן הן הערכה.</div>`:''}${done||inTrip(day.date)?'':(A=>A.length?`<div class="alts"><span class="tiny">או ${A.length===1?'אפשרות נוספת':`עוד ${A.length} אפשרויות`} (כבר מחושבות ליעד של היום):</span>${A.map(o=>{const X=mealById(o.id);return `<button onclick="pickAlt('${day.date}',${i},'${o.id}')"><span>${X.e}</span><b>${esc(X.n)}</b><em class="tnum">${r(o.N.k)} קל׳ · ${r(o.N.p)} ג׳ חלבון</em></button>`}).join('')}<button class="more" onclick="altSheet('${day.date}',${i})">עוד אפשרויות ←</button></div>`:'')(altsFor(day.date,i,3))}</div>
  ${check?`<button class="done" aria-pressed="${done}" onclick="toggleEat('${day.date}',${i})" aria-label="אכלתי">✓</button>`:''}</div>`}
 function toggleEat(d,i){const key=d+'#'+i,ex=ME.log.find(x=>x.pk===key);if(ex)ME.log=ME.log.filter(x=>x!==ex);else{const day=ME.plan.days.find(x=>x.date===d),m=day.meals[i],M=mealById(m.id),N=ENG.nut(m.a),n={k:r(N.k),p:r(N.p)};
  ME.log.push({id:'l'+Date.now(),pk:key,mid:M.id,date:d,at:Date.now(),name:M.n,k:n.k,p:n.p,src:'plan'})}save();render()}
