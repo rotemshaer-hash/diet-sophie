@@ -1,4 +1,6 @@
-const VER='22.12-7';
+const VER='22.12-8';
+// צילום ו-AI כבויים לבינתיים: הקוד נשאר, רק לא מוצג. מדליקים ב-CAM=true
+const CAM=false;
 'use strict';
 // ===== עזרים =====
 const $=id=>document.getElementById(id);
@@ -259,7 +261,7 @@ const gemParts=(content,schema)=>content.map(c=>c.type==='image'?{inline_data:{m
 const AIP0='https://tourmaline-cactus-232373.netlify.app/ai';
 let AIP='';try{if(localStorage.getItem('diet-aip')==='1')AIP=AIP0}catch(e){}
 // בודקים פעם בטעינה אם השרת כבר באוויר. עד אז האפליקציה עובדת כרגיל עם מפתח אישי
-fetch(AIP0,{method:'OPTIONS'}).then(r=>{const on=r.status===204;try{localStorage.setItem('diet-aip',on?'1':'0')}catch(e){}if(on!==!!AIP){AIP=on?AIP0:'';if(typeof TAB!=='undefined'&&TAB==='profile')render()}}).catch(()=>{});
+if(CAM)fetch(AIP0,{method:'OPTIONS'}).then(r=>{const on=r.status===204;try{localStorage.setItem('diet-aip',on?'1':'0')}catch(e){}if(on!==!!AIP){AIP=on?AIP0:'';if(typeof TAB!=='undefined'&&TAB==='profile')render()}}).catch(()=>{});
 const PASS=()=>{try{return(localStorage.getItem('diet-pass')||'').trim()}catch(e){return''}};
 const aiReady=()=>!!KEY()||!!(AIP&&PASS());
 async function proxyCall(body){let r;try{r=await fetch(AIP,{method:'POST',headers:{'content-type':'application/json','x-diet-pass':PASS()},body:JSON.stringify(body)})}catch(e){throw new Error('אין חיבור לאינטרנט.')}
@@ -323,7 +325,7 @@ const TITLES={today:'היום',menu:'תפריט שבועי',shop:'סל מוצר�
 function go(t){if(t!=='profile'&&TAB==='profile')UNL=0;TAB=t;document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.t===t?'page':'false'));$('hTitle').textContent=TITLES[t];render();scrollTo({top:0,behavior:'instant'})}
 $('tabs').onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.t)};
 $('hAv').onclick=()=>peopleSheet();
-$('fab').onclick=()=>plateSheet();
+$('fab').onclick=()=>CAM?plateSheet():manualSheet();
 // רגיל או מלא: מחליף את המוצר בכל המנות (חוץ מהמנות שהמשתמש בנה בעצמו), כולל השם
 const verOf=v=>{const p=P(),x=(p.vers||{})[v.b];return x&&FOODS[x]&&!(p.fit===false&&FOODS[x].t.includes('fit'))?x:p.versDef==='reg'?v.reg:v.b};
 let VSIG='';function applyVers(){const M={};VERS.forEach(v=>{const k=verOf(v);if(k!==v.b)M[v.b]=k});const sig=JSON.stringify(M);if(sig===VSIG)return false;VSIG=sig;
@@ -332,7 +334,7 @@ function setFit(on){P().fit=on;VSIG='';applyVers();ALTC={};if(ME.plan){rebuildFr
 function setVer(b,k){const p=P();if(b==='*'){p.versDef=k;p.vers={}}else(p.vers=p.vers||{})[b]=k;if(applyVers()&&ME.plan){rebuildFrom();refit()}save();render()}
 function render(){DPC={};syncCustom();const p=P();if(applyVers()&&ME.plan)refit();$('hAv').textContent=(p.name||'?').trim()[0]||'?';
  const d=new Date();$('hSub').textContent=`${p.name?p.name+' · ':''}יום ${DFULL[d.getDay()]}, ${d.getDate()}.${d.getMonth()+1}`;
- $('fab').classList.toggle('hide',TAB==='profile');
+ $('fab').classList.toggle('hide',TAB==='profile'||!CAM);
  document.querySelector('#tabs [data-t=profile]')?.classList.toggle('need',!bmr(p));
  if(!bmr(p)&&TAB!=='profile'){$('view').innerHTML=welcome();return}
  buildWeek();treatSync();kosherFix();({today:vToday,menu:vMenu,shop:vShop,metrics:vMetrics,profile:vProfile})[TAB]()}
@@ -357,7 +359,7 @@ let UNL=0,UNLT=0;const ADMH=()=>{try{return localStorage.getItem('diet-admin')||
 const admLocked=()=>!!ADMH()&&!(UNL&&Date.now()-UNLT<10*60e3);
 async function pinHash(v){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('diet-admin:'+v));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
 const mask=k=>k?'••••••'+String(k).slice(-4):'';
-function admSheet(mode){openSheet(`<h2>🔒 ${mode==='set'?'קביעת קוד מנהל':'פתיחה עם קוד מנהל'}</h2><p class="small">${mode==='set'?'קוד של 4 עד 6 ספרות שרק את/ה יודע/ת. בלעדיו אי אפשר לשנות את מפתח ה-AI, לטעון קובץ או למחוק אדם בטלפון הזה.':'ההגדרות האלה נעולות. רק מי שיודע את הקוד יכול לשנות אותן.'}</p>
+function admSheet(mode){openSheet(`<h2>🔒 ${mode==='set'?'קביעת קוד מנהל':'פתיחה עם קוד מנהל'}</h2><p class="small">${mode==='set'?'קוד של 4 עד 6 ספרות שרק את/ה יודע/ת. בלעדיו אי אפשר '+(CAM?'לשנות את מפתח ה-AI, ':'')+'לטעון קובץ או למחוק אדם בטלפון הזה.':'ההגדרות האלה נעולות. רק מי שיודע את הקוד יכול לשנות אותן.'}</p>
  <input class="in" id="adP" type="password" inputmode="numeric" maxlength="6" placeholder="קוד" autocomplete="off">${mode==='set'?'<input class="in" id="adP2" type="password" inputmode="numeric" maxlength="6" placeholder="שוב, לאישור" style="margin-top:8px" autocomplete="off">':''}
  <p class="tiny" id="adM"></p><button class="btn pri full" onclick="admGo('${mode}')">${mode==='set'?'🔒 לקבוע ולנעול':'🔓 לפתוח'}</button>`);setTimeout(()=>$('adP')&&$('adP').focus(),50)}
 async function admGo(mode){const v=$('adP').value.trim(),m=$('adM');if(!/^\d{4,6}$/.test(v)){m.textContent='4 עד 6 ספרות';return}
@@ -411,7 +413,7 @@ const inTxt=m=>m<=0?'עכשיו':m<60?`בעוד ${m} דק׳`:`בעוד ${Math.fl
 // הדבר הבא: פעולה אחת ברורה
 function nextCard(d,ev){const n=nowM(),act1=e=>(e.k==='meal'||e.k==='work')&&!e.done,x=ev.find(e=>act1(e)&&e.t>=n-150)||ev.find(e=>e.t>=n),late=ev.filter(e=>e.k==='meal'&&!e.done&&e.t<n-150);
  if(!x)return `<div class="card next"><div class="eyebrow">היום הסתיים</div><div class="nt">לילה טוב 🌙</div><div class="small muted">מחר בבוקר מחכה כאן סדר יום חדש.</div></div>`;
- let act='';if(x.k==='meal')act=`<button class="btn pri full" style="margin-top:12px" onclick="toggleEat('${d}',${x.i})">✓ אכלתי</button><button class="swapx" onclick="altSheet('${d}',${x.i})">🔄 החלף ארוחה</button><button class="btn full sm" style="margin-top:8px" onclick="plateSheet()">📸 אכלתי משהו אחר</button>`;
+ let act='';if(x.k==='meal')act=`<button class="btn pri full" style="margin-top:12px" onclick="toggleEat('${d}',${x.i})">✓ אכלתי</button><button class="swapx" onclick="altSheet('${d}',${x.i})">🔄 החלף ארוחה</button><button class="btn full sm" style="margin-top:8px" onclick="${CAM?'plateSheet()':'manualSheet()'}">${CAM?'📸':'✍️'} אכלתי משהו אחר</button>`;
  else if(x.k==='work')act=`<button class="btn pri full" style="margin-top:12px" onclick="workoutSheet()">✓ סיימתי, לרשום את האימון</button>`;
  return `<div class="card next${phOf(x.M)?' hasph':''}"${x.sl?` data-s="${x.sl}"`:''}>${phOf(x.M)?`<div class="nph">${phImg(x.M,760,380)}</div>`:''}<div class="row"><span class="eyebrow grow">הדבר הבא${x.lab?' · '+x.lab:''}</span><span class="pill">${ENG.M2T(x.t)} · ${x.t<n-20?'מחכה לסימון':inTxt(x.t-n)}</span></div>
  <div class="row" style="margin-top:8px;align-items:flex-start"><span class="nem">${x.e}</span><div class="grow"><div class="nt">${x.h}</div>${x.kc?`<div class="small muted tnum">${x.kc} קל׳ · ${x.pr} ג׳ חלבון</div>`:''}${x.s?`<div class="small muted">${x.s}</div>`:''}</div></div>${act}
@@ -473,7 +475,7 @@ function vToday(){const d=TODAY(),T=targets(d),E=eatenOn(d),day=ME.plan.days.fin
  if(!trip&&!(p.mealLike||[]).length)h+=`<button class="mpcta" onclick="menuPick()"><img src="${phU('welcome',700,300)}" alt="" loading="lazy" onerror="this.remove()"><span><b>❤️ בחרו את המנות שלכם</b><small>התפריט ייבנה רק ממה שאתם אוהבים ומכינים</small></span></button>`;
  h+=`<div class="card"><h2>${trip?'מה אכלתי היום':'הארוחות של היום'}</h2>${day&&!trip?ordered(day).map(([m,i])=>mealRow(day,m,i,true)).join(''):''}
  ${ME.log.filter(x=>x.date===d&&x.src!=='plan').map(x=>`<div class="meal"><div class="em">${({photo:'📸',out:'🍽️',sweet:'🍫'})[x.src]||'✍️'}</div><div class="grow"><div class="t">${esc(x.name)}</div><div class="k">${r(x.k)} קל׳ · ${r(x.p)} ג׳ חלבון</div></div><button class="done" aria-pressed="true" onclick="delLog('${x.id}')" aria-label="מחק">✕</button></div>`).join('')}
- <div class="grid2" style="margin-top:10px"><button class="btn" onclick="plateSheet()">📸 צלם צלחת</button><button class="btn" onclick="manualSheet()">✍️ הוסף ידנית</button></div>
+ ${CAM?`<div class="grid2" style="margin-top:10px"><button class="btn" onclick="plateSheet()">📸 צלם צלחת</button><button class="btn" onclick="manualSheet()">✍️ הוסף ידנית</button></div>`:`<button class="btn full" style="margin-top:10px" onclick="manualSheet()">✍️ אכלתי משהו אחר: הוספה ידנית</button>`}
  <div class="grid3 quick" style="margin-top:8px">${trip?'':`<button class="btn qph" onclick="fridgeSheet()"><img src="${phU('fridge',300,200)}" alt="" loading="lazy" onerror="this.remove()"><span>מה יש במקרר</span></button>`}<button class="btn qph" onclick="sweetSheet()"><img src="${phU('croissant',300,200)}" alt="" loading="lazy" onerror="this.remove()"><span>בא לי מתוק</span></button><button class="btn qph" onclick="outSheet()"><img src="${phU('restaurant',300,200)}" alt="" loading="lazy" onerror="this.remove()"><span>אוכל בחוץ</span></button></div></div>`;
  // מעקב שבועי
  const lc=ME.checkins[ME.checkins.length-1];if(!lc||(Date.now()-new Date(lc.date))/864e5>=6.5)h+=`<div class="card"><h2>הגיע הזמן למעקב שבועי</h2><p class="muted small">שקילה קצרה ושתי שאלות, והאפליקציה תכוונן את היעד לשבוע הבא.</p><button class="btn pri full" onclick="checkinSheet()">להתחיל</button></div>`;
@@ -495,7 +497,7 @@ const wName=w=>w.name||WORKOUTS[w.type]?.[0]||w.type;
 function workoutSheet(mode){WS={type:'run',int:1,min:30,km:'',days:[],t:'',name:'',mode:mode||'log'};drawWS()}
 function drawWS(){const kg=+P().w||70,b=burn(WS,kg);
  openSheet(`<h2>${WS.mode==='sched'?'אימון קבוע בשבוע':'הוספת אימון'}</h2>
- ${WS.mode==='sched'?'':`<button class="btn full" onclick="pickPhoto(watchGo,1)">⌚ צילום מסך מאפליקציית הכושר</button><div id="watchOut"></div>`}
+ ${WS.mode==='sched'||!CAM?'':`<button class="btn full" onclick="pickPhoto(watchGo,1)">⌚ צילום מסך מאפליקציית הכושר</button><div id="watchOut"></div>`}
  <div class="wgrid">${Object.entries(WORKOUTS).map(([k,w])=>`<button aria-pressed="${WS.type===k}" onclick="WS.type='${k}';drawWS()"><span class="i">${w[1]}</span>${k==='other'?'✍️ אחר':w[0]}</button>`).join('')}</div>
  ${WS.type==='other'?`<label class="f"><span>איזה אימון?</span><input class="in" value="${esc(WS.name)}" placeholder="למשל: טיפוס, סקי, זומבה" oninput="WS.name=this.value"></label><p class="tiny" style="margin-top:-4px">את הקלוריות מחשבים לפי העוצמה שבוחרים כאן למטה.</p>`:''}
  <h3>עוצמה</h3><div class="seg">${INTENS.map((t,i)=>`<button aria-pressed="${WS.int===i}" onclick="WS.int=${i};drawWS()">${t}</button>`).join('')}</div>
@@ -541,7 +543,7 @@ function vMenu(){const days=ME.plan.days;selDay=selDay&&days.some(x=>x.date===se
  <div class="grid3" style="text-align:center;margin-bottom:6px"><div><b>${day.k}</b><div class="tiny">מתוך ${T.kcal} קל׳</div></div><div><b>${day.p} ג׳</b><div class="tiny">חלבון (יעד ${T.protein})</div></div><div><b>${day.n.c} ג׳</b><div class="tiny">פחמימה</div></div>
  <div><b>${day.n.fib} ג׳</b><div class="tiny">סיבים</div></div><div><b>${day.n.f} ג׳</b><div class="tiny">שומן (${r(day.n.sat*9/day.k*100)}% רווי)</div></div><div><b style="color:${day.n.gl<=80?'var(--ok)':day.n.gl<=110?'var(--warn)':'var(--bad)'}">${day.n.gl}</b><div class="tiny">עומס סוכר יומי</div></div></div>
  <p class="tiny" style="margin:0 0 6px">כל המשקלים הם לפני בישול. עומס סוכר יומי עד 80 נחשב נמוך.</p>
-  ${inTrip(selDay)?`<div class="note"><b>🏖️ יום חופשה</b>אין תפריט קבוע ביום הזה. במסך "היום" יש כללים קצרים, צילום צלחת וצילום תפריט של מסעדה.</div>`:ordered(day).map(([m,i])=>mealRow(day,m,i,false)).join('')}</div>`;
+  ${inTrip(selDay)?`<div class="note"><b>🏖️ יום חופשה</b>אין תפריט קבוע ביום הזה. במסך "היום" יש כללים קצרים והוספה ידנית של מה שאכלת.</div>`:ordered(day).map(([m,i])=>mealRow(day,m,i,false)).join('')}</div>`;
  h+=`<button class="btn full" onclick="if(confirm('לבנות תפריט חדש לשבועיים הקרובים?')){buildWeek(1);render()}">✨ תפריט חדש</button>`;
  $('view').innerHTML=h}
 // מקור החלבון העיקרי במנה, כדי שהאפשרויות יהיו שונות זו מזו באמת
@@ -618,7 +620,7 @@ function vShop(){const w=pkgWin(),all=weekList(w).filter(x=>FOODS[x.k].q),L=all.
  h+=`<div class="card"><h2>➕ להוסיף משהו לרשימה</h2><p class="tiny" style="margin:0 0 6px">גם דברים שלא בתפריט: שימורים, פינוקים, ניקיון, כל דבר.</p><div>${CATS.map(g=>`<button class="chip" onclick="shopAdd('${g}')">${g}</button>`).join('')}</div></div>`;
  if(H.length)h+=`<div class="card"><h2>🏠 יש בבית (לא בחבילה)</h2><p class="tiny">מוצרים שתמיד יש לכם. לחיצה מחזירה לחבילה.</p><div>${H.map(x=>`<button class="chip" onclick="togPantry('${x.k}')">${esc(FOODS[x.k].n)} ↩</button>`).join('')}</div></div>`;
  else h+=`<p class="tiny" style="text-align:center">🏠 ליד מוצר = "יש לי בבית", והוא יוצא מהחבילה בכל שבוע.</p>`;
- h+=`<div class="card"><h2>🏷️ ציון למוצר מהמדף</h2><p class="muted small">צלם את טבלת הערכים התזונתיים של מוצר כלשהו, ותקבל ציון אישי.</p><button class="btn full" onclick="labelSheet()">📷 צלם תווית</button></div>`;
+ if(CAM)h+=`<div class="card"><h2>🏷️ ציון למוצר מהמדף</h2><p class="muted small">צלם את טבלת הערכים התזונתיים של מוצר כלשהו, ותקבל ציון אישי.</p><button class="btn full" onclick="labelSheet()">📷 צלם תווית</button></div>`;
  $('view').innerHTML=h;
  if(!CART&&localStorage.getItem('diet-prices'))showPrices()}
 // פריטים שהוספתי ידנית: חד-פעמיים (ME.shopX) וקבועים מהפרופיל (staplesX), שמופיעים כל שבוע
@@ -663,7 +665,7 @@ async function labelGo(file){const o=$('lblOut');o.innerHTML='<p><span class="sp
 function vMetrics(){let h=`<div class="seg" style="margin-top:10px"><button aria-pressed="${mtab==='labs'}" onclick="mtab='labs';render()">🩸 בדיקות</button><button aria-pressed="${mtab==='g'}" onclick="mtab='g';render()">📈 סוכר</button><button aria-pressed="${mtab==='w'}" onclick="mtab='w';render()">⚖️ משקל</button><button aria-pressed="${mtab==='n'}" onclick="mtab='n';render()">🩺 הערות</button></div>`;
  if(mtab==='labs'){const L=latest(),all=Object.values(L);const ld=lastLabDate();
   h+=`<div class="card"><h2>🩸 הבדיקות שלי</h2>${ld?`<p class="muted small">עדכון אחרון: ${fmtD(ld)}.${ld.slice(0,4)} · ${all.filter(e=>stOf(e)!=='ok').length} ערכים מחוץ לטווח</p>`:'<p class="muted">עוד אין בדיקות.</p>'}
-  <div class="grid2"><button class="btn pri" onclick="labPhotoSheet()">📷 צלם בדיקה</button><button class="btn" onclick="labManualSheet()">✍️ הזנה ידנית</button></di</div><button class="btn" style="grid-column:1/-1" onclick="reportSheet()">📄 דוח לרופא / לדיאטנית</button></div>`;
+  ${CAM?`<div class="grid2"><button class="btn pri" onclick="labPhotoSheet()">📷 צלם בדיקה</button><button class="btn" onclick="labManualSheet()">✍️ הזנה ידנית</button></div>`:`<button class="btn pri full" onclick="labManualSheet()">✍️ הזנת בדיקות</button>`}<di</div><button class="btn" style="grid-column:1/-1" onclick="reportSheet()">📄 דוח לרופא / לדיאטנית</button></div>`;
   const order=['סוכר','שומנים','הורמונים','ויטמינים','דם','כבד','כליות','מלחים','חלבון','דלקת','ספירת דם','אחר'],G={};
   all.forEach(e=>{const g=labDef(e.k)?.g||e.g||'אחר';(G[g]=G[g]||[]).push(e)});
   order.filter(g=>G[g]).forEach(g=>{const rk={hi:0,lo:0,bd:1,ok:2},xs=G[g].sort((a,b)=>rk[stOf(a)]-rk[stOf(b)]);
@@ -757,12 +759,12 @@ function doCheckin(){const kg=+$('cK').value,en=+$('cE').value,hu=+$('cH').value
 // ===== חופשה / חו"ל =====
 function tripCard(d){const T=targets(d),sg=sugarIssue(),lv=levo(),left=Math.round((new Date(ME.trip.to)-new Date(d))/864e5);
  return `<div class="card"><h2>🏖️ חופשה${ME.trip.where?' · '+esc(ME.trip.where):''}</h2><p class="muted small">עוד ${left} ימים. בחופשה לא יורדים במשקל ולא עולים: היעד הוא ${T.kcal} קלוריות ו-${T.protein} גרם חלבון, בלי תפריט קבוע.</p>
- <div class="grid2"><button class="btn pri" onclick="plateSheet()">📸 צלם צלחת</button><button class="btn" onclick="menuSheet()">📖 צלם תפריט מסעדה</button></div><button class="btn full" style="margin-top:8px" onclick="outSheet()">🍽️ מה להזמין: שווארמה, סושי, פיצה ועוד</button>
+ ${CAM?`<div class="grid2"><button class="btn pri" onclick="plateSheet()">📸 צלם צלחת</button><button class="btn" onclick="menuSheet()">📖 צלם תפריט מסעדה</button></div>`:`<button class="btn pri full" onclick="manualSheet()">✍️ מה אכלתי</button>`}<button class="btn full" style="margin-top:8px" onclick="outSheet()">🍽️ מה להזמין: שווארמה, סושי, פיצה ועוד</button>
  <div class="note small"><b>5 כללים לחופשה</b>1. בכל ארוחה: חצי צלחת ירקות, רבע חלבון, רבע פחמימה.<br>2. ${sg?'פינוק מתוק אחד ביום, אחרי ארוחה ולא על בטן ריקה. בלי שתייה ממותקת ומיצים.':'פינוק אחד ביום, ונהנים ממנו.'}<br>3. בארוחת בוקר במלון: ביצים, גבינות וירקות קודם. מאפה אחד קטן בסוף, אם רוצים.<br>4. הרבה הליכה: 10 דקות אחרי כל ארוחה, וכל טיול ברגל נחשב.<br>5. אלכוהול: עד כוס אחת, עם אוכל.</div>
  ${lv?`<div class="note small medn"><b>💊 הכדור לבלוטת התריס</b>ממשיכים כל בוקר עם הקימה לפי השעון המקומי, על בטן ריקה, שעה לפני קפה ואוכל. לקחת את הכדורים בתיק היד.<div style="margin-top:6px">${MD}</div></div>`:''}
  <button class="btn sm" onclick="if(confirm('לסיים את החופשה ולחזור לתפריט הרגיל?')){ME.trip=null;rebuildFrom();save();render()}">סיום חופשה</button></div>`}
 function tripSheet(){const t=ME.trip||{from:TODAY(),to:addDays(TODAY(),6),where:'',goal:'keep'};
- openSheet(`<h2>🏖️ חופשה / חו"ל</h2><p class="muted small">בימים האלה אין תפריט קבוע ואין רשימת קניות. היעד עובר לשמירה על המשקל, ואת האוכל רושמים בצילום. בסוף החופשה התפריט הרגיל חוזר לבד.</p>
+ openSheet(`<h2>🏖️ חופשה / חו"ל</h2><p class="muted small">בימים האלה אין תפריט קבוע ואין רשימת קניות. היעד עובר לשמירה על המשקל, ואת האוכל רושמים ידנית. בסוף החופשה התפריט הרגיל חוזר לבד.</p>
  <div class="grid2"><label class="f"><span>מתאריך</span><input class="in" type="date" id="tF" value="${t.from}"></label><label class="f"><span>עד תאריך</span><input class="in" type="date" id="tT" value="${t.to}"></label></div>
  <label class="f"><span>לאן? (לא חובה)</span><input class="in" id="tW" value="${esc(t.where||'')}" placeholder="למשל: יוון"></label>
  <label class="f"><span>המטרה בחופשה</span><select class="in" id="tG"><option value="keep" ${t.goal!=='lose'?'selected':''}>לשמור על המשקל (מומלץ)</option><option value="lose" ${t.goal==='lose'?'selected':''}>להמשיך לרדת, בחצי קצב</option></select></label>
@@ -852,10 +854,10 @@ function vProfile(){const p=P(),T=targets();const chips=(arr,opts,field)=>Object
  <h3>תרופות ותוספים</h3>${tagList('meds','שם התרופה + מינון')}
  ${medHits().length?`<p class="tiny">זוהו: ${medHits().map(m=>esc(m.n)).join(', ')}</p>`:''}</div>`;
  h+=`<div class="card"><h2>⚙️ הגדרות</h2>`;
- if(admLocked())h+=`<div class="note"><b>🔒 נעול</b>${AIP?`<div class="small">קוד גישה ל-AI: ${PASS()?mask(PASS()):'לא הוזן'}</div>`:''}<div class="small">מפתח AI: ${KEY()?mask(KEY()):'לא הוזן'}</div><div class="tiny" style="margin-top:4px">המפתח, טעינת קבצים ומחיקת אנשים נעולים בטלפון הזה.</div><button class="btn sm" style="margin-top:8px" onclick="admSheet('open')">🔓 פתיחה עם קוד מנהל</button></div>`;
- else h+=`${AIP?`<label class="f"><span>קוד גישה ל-AI (לצילום צלחת, בדיקות ותוויות). מקבלים אותו ממי שנתן לך את האפליקציה.</span><input class="in" id="pIn" value="${esc(PASS())}" onchange="setPass(this.value)" onpaste="setTimeout(()=>setPass(this.value),50)" autocomplete="off" autocapitalize="off"></label><p class="tiny" id="pMsg"></p><details class="more"><summary class="small muted">יש לי מפתח AI משלי</summary>`:''}<label class="f"><span>מפתח AI לצילום צלחת, בדיקות ותוויות: מפתח Claude (מתחיל ב-sk-ant-) או מפתח Gemini (מתחיל ב-AIza). נשמר רק בטלפון.</span><input class="in" type="password" id="kIn" value="${esc(KEY())}" placeholder="sk-ant-…" onchange="setKey(this.value)" onpaste="setTimeout(()=>setKey(this.value),50)" autocomplete="off"></label><p class="tiny" id="kMsg">${keyMsg(KEY())}</p>${AIP?'</details>':''}`;
+ if(!CAM){}else if(admLocked())h+=`<div class="note"><b>🔒 נעול</b>${AIP?`<div class="small">קוד גישה ל-AI: ${PASS()?mask(PASS()):'לא הוזן'}</div>`:''}<div class="small">מפתח AI: ${KEY()?mask(KEY()):'לא הוזן'}</div><div class="tiny" style="margin-top:4px">המפתח, טעינת קבצים ומחיקת אנשים נעולים בטלפון הזה.</div><button class="btn sm" style="margin-top:8px" onclick="admSheet('open')">🔓 פתיחה עם קוד מנהל</button></div>`;
+ else if(CAM)h+=`${AIP?`<label class="f"><span>קוד גישה ל-AI (לצילום צלחת, בדיקות ותוויות). מקבלים אותו ממי שנתן לך את האפליקציה.</span><input class="in" id="pIn" value="${esc(PASS())}" onchange="setPass(this.value)" onpaste="setTimeout(()=>setPass(this.value),50)" autocomplete="off" autocapitalize="off"></label><p class="tiny" id="pMsg"></p><details class="more"><summary class="small muted">יש לי מפתח AI משלי</summary>`:''}<label class="f"><span>מפתח AI לצילום צלחת, בדיקות ותוויות: מפתח Claude (מתחיל ב-sk-ant-) או מפתח Gemini (מתחיל ב-AIza). נשמר רק בטלפון.</span><input class="in" type="password" id="kIn" value="${esc(KEY())}" placeholder="sk-ant-…" onchange="setKey(this.value)" onpaste="setTimeout(()=>setKey(this.value),50)" autocomplete="off"></label><p class="tiny" id="kMsg">${keyMsg(KEY())}</p>${AIP?'</details>':''}`;
  h+=`<div class="grid2"><button class="btn" onclick="exportData()">💾 גיבוי לקובץ</button><button class="btn" onclick="admLocked()?admNo():$('impFile').click()">${admLocked()?'🔒':'📂'} טעינת קובץ</button></div>
- <div class="note small" style="margin-top:10px"><b>🔒 נעילת מנהל</b>${!ADMH()?`קוד שרק את/ה יודע/ת נועל את מפתח ה-AI, טעינת קבצים ומחיקת אנשים.<button class="btn sm full" style="margin-top:8px" onclick="admSheet('set')">לקבוע קוד מנהל</button>`:admLocked()?'פעילה. ההגדרות הרגישות נעולות.':`<span>פתוח עכשיו. ננעל לבד כשיוצאים מהמסך.</span><div class="grid2" style="margin-top:8px"><button class="btn sm" onclick="admLock()">🔒 לנעול עכשיו</button><button class="btn sm" onclick="admOff()">להסיר את הנעילה</button></div>`}</div>
+ <div class="note small" style="margin-top:10px"><b>🔒 נעילת מנהל</b>${!ADMH()?`קוד שרק את/ה יודע/ת נועל ${CAM?'את מפתח ה-AI, ':''}טעינת קבצים ומחיקת אנשים.<button class="btn sm full" style="margin-top:8px" onclick="admSheet('set')">לקבוע קוד מנהל</button>`:admLocked()?'פעילה. ההגדרות הרגישות נעולות.':`<span>פתוח עכשיו. ננעל לבד כשיוצאים מהמסך.</span><div class="grid2" style="margin-top:8px"><button class="btn sm" onclick="admLock()">🔒 לנעול עכשיו</button><button class="btn sm" onclick="admOff()">להסיר את הנעילה</button></div>`}</div>
  <button class="btn full" style="margin-top:10px" onclick="peopleSheet()">👥 החלפת אדם / הוספה</button><p class="tiny" style="text-align:center;margin:10px 0 0">גרסה ${VER} · <u onclick="location.reload()">רענון</u></p></div>`;
  $('view').innerHTML=h}
 function togWD(i){const p=P(),a=p.workDays||[0,1,2,3,4];p.workDays=a.includes(i)?a.filter(x=>x!==i):[...a,i];rebuildFrom();save();render()}
@@ -904,8 +906,8 @@ function parseCgmCsv(txt){const L=txt.split(/\r?\n/).filter(x=>x.trim());const h
  L.slice(hi+1).forEach(l=>{const c=l.split(dl),t=parseCsvTime(c[tc]||'');if(isNaN(t))return;for(const i of vc){const v=parseFloat((c[i]||'').replace(/"/g,''));if(v>0){out.push([t,/mmol/.test(H[i])||v<30?v*18:v]);break}}});
  if(!out.length)throw new Error('לא נמצאו קריאות בקובץ.');return out}
 let gDay=null;
-function vGlu(){const C=ME.cgm,now=Date.now();let h=`<div class="card"><h2>📈 חיישן סוכר</h2><p class="muted small">אפשר להכניס קריאות מקובץ שמייצאים מאפליקציית החיישן (LibreView או Dexcom Clarity), מצילום מסך של האפליקציה, או ידנית. האפליקציה מחברת בין הקריאות לארוחות, ולומדת מה מעלה לך את הסוכר.</p>
- <div class="grid3"><button class="btn sm" onclick="$('cgmFile').click()">📄 קובץ</button><button class="btn sm" onclick="cgmPhotoSheet()">📷 צילום</button><button class="btn sm" onclick="cgmManualSheet()">✍️ ידני</button></div>
+function vGlu(){const C=ME.cgm,now=Date.now();let h=`<div class="card"><h2>📈 חיישן סוכר</h2><p class="muted small">אפשר להכניס קריאות מקובץ שמייצאים מאפליקציית החיישן (LibreView או Dexcom Clarity), או ידנית. האפליקציה מחברת בין הקריאות לארוחות, ולומדת מה מעלה לך את הסוכר.</p>
+ <div class="${CAM?'grid3':'grid2'}"><button class="btn sm" onclick="$('cgmFile').click()">📄 קובץ</button>${CAM?`<button class="btn sm" onclick="cgmPhotoSheet()">📷 צילום</button>`:''}<button class="btn sm" onclick="cgmManualSheet()">✍️ ידני</button></div>
  <input type="file" id="cgmFile" class="hide" accept=".csv,.txt,text/csv" onchange="cgmFileGo(this)"></div>`;
  if(!C.length)return h+`<div class="card"><div class="empty"><div class="e">📈</div>עוד אין קריאות.</div></div>`;
  const D=C.filter(x=>x[0]>now-14*864e5),avg=D.reduce((a,x)=>a+x[1],0)/(D.length||1),gmi=3.31+.02392*avg;
@@ -1095,7 +1097,7 @@ let EO=0;
 // אוכל בחוץ: לצמחוני ולטבעוני רשימה משלו, ובלי גלוטן מסננים מה שיש בו גלוטן
 function outOK(pl){const g=excl().has('gluten'),dt=P().diet;if(vegDiet()&&pl.v){const L=pl.v.filter(x=>!(g&&x[3].includes('g'))&&!(dt==='vegan'&&x[3].includes('a')));if(L.length)return L}return g&&pl.gf?pl.gf:pl.ok}
 function outSheet(sel){const d=TODAY(),def=sel!=null?sel:nearMeal(d,true),pl=EATOUT[EO],gf=excl().has('gluten')&&pl.gf,sg=sugarIssue(),hasPlan=!inTrip(d)&&ME.plan.days.some(x=>x.date===d);
- openSheet(`<h2>🍽️ אוכל בחוץ</h2><p class="muted small">מה הכי כדאי להזמין, בלי צילום. המספרים הם הערכה למנה רגילה.</p>
+ openSheet(`<h2>🍽️ אוכל בחוץ</h2><p class="muted small">מה הכי כדאי להזמין. המספרים הם הערכה למנה רגילה.</p>
  <div style="display:flex;flex-wrap:wrap">${EATOUT.map((x,i)=>`<button class="chip" aria-pressed="${i===EO}" onclick="EO=${i};outSheet(+(($('ooI')||{}).value??-1))">${x.e} ${esc(x.n)}</button>`).join('')}<button class="chip" onclick="$('ooX').open=true;$('ooX').scrollIntoView({behavior:'smooth'})">✍️ מקום אחר</button></div>
  ${hasPlan&&openMeals(d).length?`<label class="f"><span>במקום איזו ארוחה?</span>${mealSel(d,'ooI',def,'בנוסף לתפריט')}</label>`:''}
  <h3>✅ כדאי${vegDiet()?(P().diet==='vegan'?' · טבעוני':' · צמחוני'):''}${gf?' · בלי גלוטן':''}</h3>${outOK(pl).map(([n,k,p],j)=>optCard(pl.e,n,null,{k,p},'',`<button class="btn pri full sm" style="margin-top:8px" onclick="outLog(${j})">אכלתי את זה</button>`)).join('')}
