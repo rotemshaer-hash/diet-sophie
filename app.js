@@ -1,4 +1,4 @@
-const VER='22.12-6';
+const VER='22.12-7';
 'use strict';
 // ===== עזרים =====
 const $=id=>document.getElementById(id);
@@ -233,7 +233,7 @@ const cleanKey=v=>(v||'').replace(/[\s"'`\u200e\u200f\u202a-\u202e\u2066-\u2069\
 const isGem=k=>!!k&&!k.startsWith('sk-ant-');
 try{const o=cleanKey(localStorage.getItem('sc2-ai'));if(isGem(o)){localStorage.setItem('diet-gem',o);localStorage.removeItem('sc2-ai')}}catch(e){}
 const KEY=()=>{try{return cleanKey(localStorage.getItem('sc2-ai'))||cleanKey(localStorage.getItem('diet-gem'))}catch(e){return''}};
-function setKey(v){const k=cleanKey(v);if(isGem(k)){localStorage.setItem('diet-gem',k);if(isGem(cleanKey(localStorage.getItem('sc2-ai'))))localStorage.removeItem('sc2-ai')}else{localStorage.removeItem('diet-gem');if(k)localStorage.setItem('sc2-ai',k);else localStorage.removeItem('sc2-ai')}GEMM=null;const el=$('kIn');if(el)el.value=k;const m=$('kMsg');if(m)m.innerHTML=keyMsg(k);savedMark();toast(k?'המפתח נשמר':'המפתח נמחק')}
+function setKey(v){if(admLocked()){admNo();return}const k=cleanKey(v);if(isGem(k)){localStorage.setItem('diet-gem',k);if(isGem(cleanKey(localStorage.getItem('sc2-ai'))))localStorage.removeItem('sc2-ai')}else{localStorage.removeItem('diet-gem');if(k)localStorage.setItem('sc2-ai',k);else localStorage.removeItem('sc2-ai')}GEMM=null;const el=$('kIn');if(el)el.value=k;const m=$('kMsg');if(m)m.innerHTML=keyMsg(k);savedMark();toast(k?'המפתח נשמר':'המפתח נמחק')}
 const keyMsg=k=>!k?'':isGem(k)?(k.length<30?`⚠️ המפתח קצר מדי (${k.length} תווים). כנראה הועתק רק חלק ממנו.`:`✓ נשמר כמפתח Gemini של Google (${k.length} תווים, מתחיל ב-${k.slice(0,4)}… ומסתיים ב-…${k.slice(-4)}). הצילומים ינותחו על ידי Gemini.`):!k.startsWith('sk-ant-')?'⚠️ לא זיהיתי את המפתח. מפתח Claude מתחיל ב-sk-ant-, ומפתח Gemini מתחיל ב-AIza.':k.length<80?`⚠️ המפתח קצר מדי (${k.length} תווים במקום כ-100). כנראה הועתק רק חלק ממנו.`:`✓ המפתח נראה תקין (${k.length} תווים, מסתיים ב-…${k.slice(-4)}).`;
 let SDK=null;
 // Gemini: למי שיש מפתח של Google. בוחרים את דגם ה-flash העדכני מתוך הרשימה שהמפתח רואה
@@ -266,7 +266,7 @@ async function proxyCall(body){let r;try{r=await fetch(AIP,{method:'POST',header
  let j={};try{j=await r.json()}catch(e){}
  if(!r.ok)throw new Error(j.message||(r.status===401?'קוד הגישה שגוי.':r.status===429?'יותר מדי בקשות. נסה שוב בעוד דקה.':r.status===413?'התמונה גדולה מדי. נסה לצלם שוב.':'שגיאה בשרת ה-AI ('+r.status+').'));return j}
 async function viaProxy(content,schema,system){const j=await proxyCall({system,parts:gemParts(content,schema)});if(!j.text)throw new Error('ה-AI לא החזיר תשובה לתמונה הזו. נסה תמונה אחרת.');return aiJSON(j.text)}
-async function setPass(v){v=(v||'').trim();try{v?localStorage.setItem('diet-pass',v):localStorage.removeItem('diet-pass')}catch(e){}savedMark();const m=$('pMsg');if(!m)return;if(!v){m.textContent='';return}m.textContent='בודק…';
+async function setPass(v){if(admLocked()){admNo();return}v=(v||'').trim();try{v?localStorage.setItem('diet-pass',v):localStorage.removeItem('diet-pass')}catch(e){}savedMark();const m=$('pMsg');if(!m)return;if(!v){m.textContent='';return}m.textContent='בודק…';
  try{await proxyCall({ping:1});m.textContent='✓ הקוד נכון. צילום צלחת, בדיקות ותוויות עובדים בלי מפתח.'}catch(e){m.textContent='⚠️ '+e.message}}
 async function claude(content,schema,system){const k=KEY();if(!k&&AIP&&PASS())return viaProxy(content,schema,system);if(!k)throw new Error(AIP?'צריך קוד גישה ל-AI. מכניסים אותו במסך "אני", בהגדרות.':'צריך מפתח AI (Claude או Gemini). מכניסים אותו במסך "אני", בהגדרות.');
  if(isGem(k))return gemini(k,content,schema,system);
@@ -320,7 +320,7 @@ async function sendToCart(list){await loadCart();let items=[];try{items=JSON.par
 // ===== ניווט =====
 let TAB='today',selDay=null,mtab='labs';
 const TITLES={today:'היום',menu:'תפריט שבועי',shop:'סל מוצרים',metrics:'המדדים שלי',profile:'הפרופיל שלי'};
-function go(t){TAB=t;document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.t===t?'page':'false'));$('hTitle').textContent=TITLES[t];render();scrollTo({top:0,behavior:'instant'})}
+function go(t){if(t!=='profile'&&TAB==='profile')UNL=0;TAB=t;document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.t===t?'page':'false'));$('hTitle').textContent=TITLES[t];render();scrollTo({top:0,behavior:'instant'})}
 $('tabs').onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.t)};
 $('hAv').onclick=()=>peopleSheet();
 $('fab').onclick=()=>plateSheet();
@@ -352,6 +352,20 @@ function welcome(){const f=(c,ic,h,t)=>`<div class="wrow"><img src="${phU(c,160,
 const sheet=$('sheet');
 function openSheet(html){$('sheetBody').innerHTML=html;if(!sheet.open)sheet.showModal()}
 const closeSheet=()=>sheet.close();
+// ===== נעילת מנהל: מפתח ה-AI, קוד הגישה, טעינת קבצים ומחיקת אדם. נפתח רק עם קוד שהבעלים קבע. בכל טלפון בנפרד =====
+let UNL=0,UNLT=0;const ADMH=()=>{try{return localStorage.getItem('diet-admin')||''}catch(e){return''}};
+const admLocked=()=>!!ADMH()&&!(UNL&&Date.now()-UNLT<10*60e3);
+async function pinHash(v){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('diet-admin:'+v));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+const mask=k=>k?'••••••'+String(k).slice(-4):'';
+function admSheet(mode){openSheet(`<h2>🔒 ${mode==='set'?'קביעת קוד מנהל':'פתיחה עם קוד מנהל'}</h2><p class="small">${mode==='set'?'קוד של 4 עד 6 ספרות שרק את/ה יודע/ת. בלעדיו אי אפשר לשנות את מפתח ה-AI, לטעון קובץ או למחוק אדם בטלפון הזה.':'ההגדרות האלה נעולות. רק מי שיודע את הקוד יכול לשנות אותן.'}</p>
+ <input class="in" id="adP" type="password" inputmode="numeric" maxlength="6" placeholder="קוד" autocomplete="off">${mode==='set'?'<input class="in" id="adP2" type="password" inputmode="numeric" maxlength="6" placeholder="שוב, לאישור" style="margin-top:8px" autocomplete="off">':''}
+ <p class="tiny" id="adM"></p><button class="btn pri full" onclick="admGo('${mode}')">${mode==='set'?'🔒 לקבוע ולנעול':'🔓 לפתוח'}</button>`);setTimeout(()=>$('adP')&&$('adP').focus(),50)}
+async function admGo(mode){const v=$('adP').value.trim(),m=$('adM');if(!/^\d{4,6}$/.test(v)){m.textContent='4 עד 6 ספרות';return}
+ if(mode==='set'){if(v!==$('adP2').value.trim()){m.textContent='הקודים לא זהים';return}localStorage.setItem('diet-admin',await pinHash(v));UNL=0;closeSheet();render();toast('🔒 נעול. רק עם הקוד אפשר לשנות');return}
+ if(await pinHash(v)!==ADMH()){m.textContent='❌ קוד שגוי';$('adP').value='';return}UNL=1;UNLT=Date.now();closeSheet();render();toast('🔓 פתוח ל-10 דקות, או עד שיוצאים מהמסך')}
+function admLock(){UNL=0;render();toast('🔒 נעול')}
+function admOff(){if(admLocked())return;if(!confirm('להסיר את קוד המנהל? ההגדרות לא יהיו נעולות.'))return;localStorage.removeItem('diet-admin');UNL=0;render()}
+const admNo=()=>{toast('🔒 נעול. פותחים עם קוד המנהל במסך "אני" › הגדרות');return true};
 // ===== בחירת התפריט שלי: כל המנות האפשריות, בתמונות. ❤️ = אוהב/ת ומכין/ה, 🚫 = לא בשבילי =====
 let MPS='b',MPD=0,MPQ='';
 const MPSL=[['b','בוקר'],['l','צהריים'],['s','ביניים'],['d','ערב'],['t','פינוק'],['x','חלבון']];
@@ -559,7 +573,8 @@ function reroll(d,i){const day=ME.plan.days.find(x=>x.date===d),m=day.meals[i];s
  const kt=mealTime(day,m).t,kc=kCtx(day,i),nm=pickMeal(m.slot==='x'?'s':m.slot,new Set(day.meals.map(x=>x.id)),d,x=>kOK(x,kt,kc));if(nm){m.id=nm.id;m.left=0;fitDay(day);save();render()}}
 
 // ===== מסך: קניות =====
-const GROUP=k=>{const t=FOODS[k].t;if(['croissant','choccookie','biscuit','yeastcake','cheesecake','brownie','icecream','rugelach','cerbar','milkchoc','halva','waffle','darkchoc'].includes(k))return'🍪 מתוקים ופינוקים';if(t.includes('meat')||t.includes('fish')||t.includes('egg')||k==='tofu'||k==='falafel')return'🥩 חלבון';if(t.includes('dairy'))return'🥛 חלב וגבינות';
+const CATS=['🥦 ירקות','🍎 פירות','🥩 חלבון','🥛 חלב וגבינות','🌾 דגנים, לחם וקטניות','🥫 שימורים','🍪 מתוקים ופינוקים','🫒 שונות','🧻 אחר'];
+const GROUP=k=>{const t=FOODS[k].t;if(['tuna','sardine','crushed','corn','chickpea'].includes(k))return'🥫 שימורים';if(['croissant','choccookie','biscuit','yeastcake','cheesecake','brownie','icecream','rugelach','cerbar','milkchoc','halva','waffle','darkchoc'].includes(k))return'🍪 מתוקים ופינוקים';if(t.includes('meat')||t.includes('fish')||t.includes('egg')||k==='tofu'||k==='falafel')return'🥩 חלבון';if(t.includes('dairy'))return'🥛 חלב וגבינות';
  if(['oats','rice','quinoa','bulgur','buckwheat','pasta','bread','pita','tortilla','lbread','fcereal','corncake','speltcake','wbread','rpita','rpasta','wrice','brice','rtort','ricecake','lentil','chickpea','edamame','couscous','ptitim','cracker','gfbread','gfwrap','gfpasta','gfoats'].includes(k))return'🌾 דגנים, לחם וקטניות';
  if(['banana','apple','orange','clementine','kiwi','grapefruit','berries','dates','lemon','avocado','pear','grapes','watermelon'].includes(k))return'🍎 פירות';
  if(['tomato','cucumber','pepper','onion','carrot','broccoli','zucchini','mushroom','lettuce','spinach','cabbage','gbeans','crushed','sweetp','potato','corn','peas','eggplant','cauli'].includes(k))return'🥦 ירקות';return'🫒 שונות'};
@@ -597,15 +612,24 @@ function vShop(){const w=pkgWin(),all=weekList(w).filter(x=>FOODS[x.k].q),L=all.
   <div class="grid2" style="margin-top:8px">${sel.u?`<a class="btn pri" href="${sel.u}" target="_blank" rel="noopener" onclick="copyPkg()">🛍️ להזמנה ב${esc(sel.n)}</a>`:`<button class="btn pri" onclick="copyPkg()">📋 העתק את החבילה</button>`}<button class="btn" onclick="toCart()">📤 לסל החכם</button></div>
   ${sel.u?'<p class="tiny">הכפתור מעתיק את הרשימה ופותח את אתר הרשת. שם מחפשים כל מוצר ומוסיפים לסל.</p>':''}`}
  h+=`<button class="btn full" style="margin-top:8px" onclick="pkgBought()">✅ קניתי את החבילה</button></div>`;
- const groups={};R.forEach(x=>{(groups[GROUP(x.k)]=groups[GROUP(x.k)]||[]).push(x)});
- Object.entries(groups).forEach(([g,xs])=>{h+=`<div class="card"><h2>${g}</h2>${xs.sort((a,b)=>foodScore(b.k).s-foodScore(a.k).s).map(x0=>{const B=sel&&x0.by[sel.i],x=B?{...x0,p:B.p,q:B.q}:x0,f=FOODS[x.k],S=foodScore(x.k),v=B&&B.v;
-  return `<div class="prod">${scoreEl(S.s)}<div class="grow" onclick="whySheet('${x.k}')"><div class="t">${esc(x.p?x.p[1]:f.n)}</div><div class="tiny">${x.p?`${unitTxt(x)} · לתפריט: ${amountTxt(x.k,x.g)}`:`לשבוע: ${amountTxt(x.k,x.g)}`}</div></div>${v?`<div class="price">${nis(v*x.q)}</div>`:''}<button class="btn sm" title="יש בבית" aria-label="יש לי בבית" onclick="togPantry('${x.k}')">🏠 יש</button></div>`}).join('')}</div>`});
+ const groups={};R.forEach(x=>{(groups[GROUP(x.k)]=groups[GROUP(x.k)]||[]).push(x)});const XS=shopXList();XS.forEach(x=>{groups[x.g]=groups[x.g]||[]});
+ Object.entries(groups).sort((a,b)=>CATS.indexOf(a[0])-CATS.indexOf(b[0])).forEach(([g,xs])=>{h+=`<div class="card"><h2>${g}</h2>${xs.sort((a,b)=>foodScore(b.k).s-foodScore(a.k).s).map(x0=>{const B=sel&&x0.by[sel.i],x=B?{...x0,p:B.p,q:B.q}:x0,f=FOODS[x.k],S=foodScore(x.k),v=B&&B.v;
+  return `<div class="prod">${scoreEl(S.s)}<div class="grow" onclick="whySheet('${x.k}')"><div class="t">${esc(x.p?x.p[1]:f.n)}</div><div class="tiny">${x.p?`${unitTxt(x)} · לתפריט: ${amountTxt(x.k,x.g)}`:`לשבוע: ${amountTxt(x.k,x.g)}`}</div></div>${v?`<div class="price">${nis(v*x.q)}</div>`:''}<button class="btn sm" title="יש בבית" aria-label="יש לי בבית" onclick="togPantry('${x.k}')">🏠 יש</button></div>`}).join('')}${XS.filter(x=>x.g===g).map(xRow).join('')}<button class="btn sm xadd" onclick="shopAdd('${g}')">➕ אחר</button></div>`});
+ h+=`<div class="card"><h2>➕ להוסיף משהו לרשימה</h2><p class="tiny" style="margin:0 0 6px">גם דברים שלא בתפריט: שימורים, פינוקים, ניקיון, כל דבר.</p><div>${CATS.map(g=>`<button class="chip" onclick="shopAdd('${g}')">${g}</button>`).join('')}</div></div>`;
  if(H.length)h+=`<div class="card"><h2>🏠 יש בבית (לא בחבילה)</h2><p class="tiny">מוצרים שתמיד יש לכם. לחיצה מחזירה לחבילה.</p><div>${H.map(x=>`<button class="chip" onclick="togPantry('${x.k}')">${esc(FOODS[x.k].n)} ↩</button>`).join('')}</div></div>`;
  else h+=`<p class="tiny" style="text-align:center">🏠 ליד מוצר = "יש לי בבית", והוא יוצא מהחבילה בכל שבוע.</p>`;
  h+=`<div class="card"><h2>🏷️ ציון למוצר מהמדף</h2><p class="muted small">צלם את טבלת הערכים התזונתיים של מוצר כלשהו, ותקבל ציון אישי.</p><button class="btn full" onclick="labelSheet()">📷 צלם תווית</button></div>`;
  $('view').innerHTML=h;
  if(!CART&&localStorage.getItem('diet-prices'))showPrices()}
-function pkgText(){const w=pkgWin(),R=pkgLines(weekList(w).filter(x=>FOODS[x.k].q&&!pantry().includes(x.k))),C=pkgPrices(R),sel=C.find(x=>x.i===P().chain)||C[0];return `החבילה השבועית ${fmtD(w.from)}-${fmtD(w.to)}${sel?' · '+sel.n:''}:\n`+R.map(r0=>{const B=sel&&r0.by[sel.i],r=B?{...r0,p:B.p,q:B.q}:r0;return `• ${unitTxt(r)} ${r.p?r.p[1]:FOODS[r.k].n}`}).join('\n')}
+// פריטים שהוספתי ידנית: חד-פעמיים (ME.shopX) וקבועים מהפרופיל (staplesX), שמופיעים כל שבוע
+function shopXList(){const wk=pkgWin().from,D=(ME.shopXD||{})[wk]||[];return[...(P().staplesX||[]).map((x,i)=>({...x,id:'s'+i+x.n,fix:1,done:D.includes('s'+i+x.n)})),...(ME.shopX||[])]}
+const xRow=x=>`<div class="prod xrow${x.done?' done':''}"><button class="xchk" onclick="shopTog('${esc(x.id)}',${x.fix?1:0})" aria-label="קניתי">${x.done?'✓':''}</button><div class="grow"><div class="t">${esc(x.n)}</div><div class="tiny">${x.fix?'⭐ קבוע מהפרופיל':'✍️ הוספתי'}</div></div>${x.fix?'':`<button class="x" onclick="shopDel('${x.id}')" aria-label="מחיקה">✕</button>`}</div>`;
+function shopAdd(g,fix){openSheet(`<h2>➕ ${fix?'מוצר קבוע':'להוסיף לרשימה'}</h2><div>${CATS.map(c=>`<button class="chip" aria-pressed="${c===g}" onclick="this.parentNode.querySelectorAll('.chip').forEach(b=>b.setAttribute('aria-pressed',b===this));SXG='${c}'">${c}</button>`).join('')}</div>
+ <input class="in" id="sxN" placeholder="למשל: במבה, שימורי תירס, נייר טואלט" style="margin-top:10px" onkeydown="if(event.key==='Enter')shopAddGo(${fix?1:0})"><button class="btn pri full" style="margin-top:8px" onclick="shopAddGo(${fix?1:0})">הוסף</button>`);SXG=g;setTimeout(()=>$('sxN').focus(),50)}
+let SXG='';function shopAddGo(fix){const n=$('sxN').value.trim();if(!n)return;if(fix){(P().staplesX=P().staplesX||[]).push({g:SXG,n})}else(ME.shopX=ME.shopX||[]).push({id:'x'+Date.now(),g:SXG,n,done:false});save();closeSheet();render();toast('נוסף ל'+SXG)}
+function shopTog(id,fix){if(fix){const wk=pkgWin().from,M=ME.shopXD=ME.shopXD||{},D=M[wk]=M[wk]||[];const i=D.indexOf(id);i<0?D.push(id):D.splice(i,1)}else{const x=(ME.shopX||[]).find(y=>y.id===id);if(x)x.done=!x.done}save();render()}
+function shopDel(id){ME.shopX=(ME.shopX||[]).filter(x=>x.id!==id);save();render()}
+function pkgText(){const w=pkgWin(),R=pkgLines(weekList(w).filter(x=>FOODS[x.k].q&&!pantry().includes(x.k))),C=pkgPrices(R),sel=C.find(x=>x.i===P().chain)||C[0];return `החבילה השבועית ${fmtD(w.from)}-${fmtD(w.to)}${sel?' · '+sel.n:''}:\n`+R.map(r0=>{const B=sel&&r0.by[sel.i],r=B?{...r0,p:B.p,q:B.q}:r0;return `• ${unitTxt(r)} ${r.p?r.p[1]:FOODS[r.k].n}`}).join('\n')+shopXList().filter(x=>!x.done).map(x=>`\n• ${x.n}`).join('')}
 function copyPkg(){cartTxt=pkgText();const ok=()=>toast('הרשימה הועתקה');if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(cartTxt).then(ok,()=>{});}
 function pkgBought(){const w=pkgWin(),all=weekList(w).filter(x=>FOODS[x.k].q),R=pkgLines(all.filter(x=>!pantry().includes(x.k))),C=pkgPrices(R),sel=C.find(x=>x.i===P().chain)||C[0];
  if(!confirm(`לסמן שקנית את החבילה ל-${fmtD(w.from)} עד ${fmtD(w.to)}? התפריט בימים האלה יינעל למוצרים שבחבילה.`))return;
@@ -803,7 +827,8 @@ function vProfile(){const p=P(),T=targets();const chips=(arr,opts,field)=>Object
  h+=`<div class="card"><h2>🏋️ אימונים קבועים <button class="btn sm act" onclick="workoutSheet('sched')">+ הוסף</button></h2>${(p.sched||[]).map((s,i)=>{const X=WORKOUTS[s.type],b=burn(s,+p.w||70);return `<div class="kv"><span>${X[1]} ${wName(s)} · ${s.km?s.km+' ק"מ':s.min+' דק׳'} · ${INTENS[s.int]}<br><span class="tiny">${s.days.map(d=>DN[d]).join(' ')}${s.t?' · בשעה '+s.t:' · <u onclick="schedTime('+i+')">הוסף שעה</u>'} · ${b.gross} קל׳</span></span><button class="btn sm" onclick="P().sched.splice(${i},1);resync();save();render()">✕</button></div>`}).join('')||'<p class="muted small">עוד אין.</p>'}</div>`;
  {const G={};Object.keys(FOODS).filter(k=>FOODS[k].q&&foodOK(k)).forEach(k=>{(G[GROUP(k)]=G[GROUP(k)]||[]).push(k)});const S=p.staples||[];
  h+=`<div class="card"><h2>🧺 המוצרים הקבועים שלי</h2><p class="muted small">מסמנים את מה שתמיד יש בבית ושאוכלים באמת. התפריט ייבנה בעיקר מהמוצרים האלה. מסומנים: <b id="stN">${S.length}</b></p>
- ${Object.entries(G).map(([g,ks])=>`<h3>${g}</h3><div>${ks.map(k=>`<button class="chip" data-st="${k}" aria-pressed="${S.includes(k)}" onclick="togStaple('${k}')">${esc(FOODS[k].n.replace(/ \(.*\)/,''))}</button>`).join('')}</div>`).join('')}
+ ${CATS.filter(g=>G[g]||(p.staplesX||[]).some(x=>x.g===g)||g==='🧻 אחר').map(g=>[g,G[g]||[]]).map(([g,ks])=>`<h3>${g}</h3><div>${ks.map(k=>`<button class="chip" data-st="${k}" aria-pressed="${S.includes(k)}" onclick="togStaple('${k}')">${esc(FOODS[k].n.replace(/ \(.*\)/,''))}</button>`).join('')}${(p.staplesX||[]).map((x,i)=>x.g===g?`<span class="chip" aria-pressed="true">⭐ ${esc(x.n)} <button class="x" onclick="P().staplesX.splice(${i},1);save();render()" aria-label="הסר">✕</button></span>`:'').join('')}<button class="chip" onclick="shopAdd('${g}',1)">➕ אחר</button></div>`).join('')}
+ <p class="tiny">⭐ מוצר קבוע שהוספתם נכנס לרשימת הקניות כל שבוע. הוא לא משנה את התפריט.</p>
  <button class="btn pri full" style="margin-top:12px" onclick="stapleApply()">בנה תפריט מהמוצרים שלי</button></div>`}
  h+=`<div class="card mpcard"><h2>❤️ בחירת התפריט שלי</h2><p class="small" style="margin:0 0 10px">הכי חשוב: לבחור מנות שאת/ה באמת אוכל/ת ויודע/ת להכין. התפריט נבנה מהן, בכמויות שמתאימות ליעד.</p>
  <div class="mpsum">${MPSL.map(([k,n])=>{const c=mpList(k).filter(mLove).length;return `<button class="chip" onclick="menuPick('${k}')">${n} <b class="tnum" style="color:${c>=3?'var(--ok)':'var(--tx2)'}">${c?c+' ❤️':'לבחור'}</b></button>`}).join('')}</div>
@@ -826,8 +851,11 @@ function vProfile(){const p=P(),T=targets();const chips=(arr,opts,field)=>Object
  <p class="tiny" style="margin:8px 0 0">✍️ אחר: אבחנה שלא ברשימה. היא תופיע בדוח לרופא, אבל התפריט לא משתנה לפיה. ${MD}</p>${tagList('diagX','למשל: אנמיה, מיגרנה')}
  <h3>תרופות ותוספים</h3>${tagList('meds','שם התרופה + מינון')}
  ${medHits().length?`<p class="tiny">זוהו: ${medHits().map(m=>esc(m.n)).join(', ')}</p>`:''}</div>`;
- h+=`<div class="card"><h2>⚙️ הגדרות</h2>${AIP?`<label class="f"><span>קוד גישה ל-AI (לצילום צלחת, בדיקות ותוויות). מקבלים אותו ממי שנתן לך את האפליקציה.</span><input class="in" id="pIn" value="${esc(PASS())}" onchange="setPass(this.value)" onpaste="setTimeout(()=>setPass(this.value),50)" autocomplete="off" autocapitalize="off"></label><p class="tiny" id="pMsg"></p><details class="more"><summary class="small muted">יש לי מפתח AI משלי</summary>`:''}<label class="f"><span>מפתח AI לצילום צלחת, בדיקות ותוויות: מפתח Claude (מתחיל ב-sk-ant-) או מפתח Gemini (מתחיל ב-AIza). נשמר רק בטלפון.</span><input class="in" type="password" id="kIn" value="${esc(KEY())}" placeholder="sk-ant-…" onchange="setKey(this.value)" onpaste="setTimeout(()=>setKey(this.value),50)" autocomplete="off"></label><p class="tiny" id="kMsg">${keyMsg(KEY())}</p>${AIP?'</details>':''}
- <div class="grid2"><button class="btn" onclick="exportData()">💾 גיבוי לקובץ</button><button class="btn" onclick="$('impFile').click()">📂 טעינת קובץ</button></div>
+ h+=`<div class="card"><h2>⚙️ הגדרות</h2>`;
+ if(admLocked())h+=`<div class="note"><b>🔒 נעול</b>${AIP?`<div class="small">קוד גישה ל-AI: ${PASS()?mask(PASS()):'לא הוזן'}</div>`:''}<div class="small">מפתח AI: ${KEY()?mask(KEY()):'לא הוזן'}</div><div class="tiny" style="margin-top:4px">המפתח, טעינת קבצים ומחיקת אנשים נעולים בטלפון הזה.</div><button class="btn sm" style="margin-top:8px" onclick="admSheet('open')">🔓 פתיחה עם קוד מנהל</button></div>`;
+ else h+=`${AIP?`<label class="f"><span>קוד גישה ל-AI (לצילום צלחת, בדיקות ותוויות). מקבלים אותו ממי שנתן לך את האפליקציה.</span><input class="in" id="pIn" value="${esc(PASS())}" onchange="setPass(this.value)" onpaste="setTimeout(()=>setPass(this.value),50)" autocomplete="off" autocapitalize="off"></label><p class="tiny" id="pMsg"></p><details class="more"><summary class="small muted">יש לי מפתח AI משלי</summary>`:''}<label class="f"><span>מפתח AI לצילום צלחת, בדיקות ותוויות: מפתח Claude (מתחיל ב-sk-ant-) או מפתח Gemini (מתחיל ב-AIza). נשמר רק בטלפון.</span><input class="in" type="password" id="kIn" value="${esc(KEY())}" placeholder="sk-ant-…" onchange="setKey(this.value)" onpaste="setTimeout(()=>setKey(this.value),50)" autocomplete="off"></label><p class="tiny" id="kMsg">${keyMsg(KEY())}</p>${AIP?'</details>':''}`;
+ h+=`<div class="grid2"><button class="btn" onclick="exportData()">💾 גיבוי לקובץ</button><button class="btn" onclick="admLocked()?admNo():$('impFile').click()">${admLocked()?'🔒':'📂'} טעינת קובץ</button></div>
+ <div class="note small" style="margin-top:10px"><b>🔒 נעילת מנהל</b>${!ADMH()?`קוד שרק את/ה יודע/ת נועל את מפתח ה-AI, טעינת קבצים ומחיקת אנשים.<button class="btn sm full" style="margin-top:8px" onclick="admSheet('set')">לקבוע קוד מנהל</button>`:admLocked()?'פעילה. ההגדרות הרגישות נעולות.':`<span>פתוח עכשיו. ננעל לבד כשיוצאים מהמסך.</span><div class="grid2" style="margin-top:8px"><button class="btn sm" onclick="admLock()">🔒 לנעול עכשיו</button><button class="btn sm" onclick="admOff()">להסיר את הנעילה</button></div>`}</div>
  <button class="btn full" style="margin-top:10px" onclick="peopleSheet()">👥 החלפת אדם / הוספה</button><p class="tiny" style="text-align:center;margin:10px 0 0">גרסה ${VER} · <u onclick="location.reload()">רענון</u></p></div>`;
  $('view').innerHTML=h}
 function togWD(i){const p=P(),a=p.workDays||[0,1,2,3,4];p.workDays=a.includes(i)?a.filter(x=>x!==i):[...a,i];rebuildFrom();save();render()}
@@ -845,12 +873,12 @@ function addTag(f){const el=$('add_'+f),v=el.value.trim();if(!v)return;(P()[f]=P
 
 // ===== אנשים, גיבוי וטעינה =====
 function peopleSheet(){openSheet(`<h2>👥 מי משתמש עכשיו?</h2>${Object.entries(DB.people).map(([id,x])=>`<div class="kv"><button class="btn ${id===DB.cur?'pri':''} grow" style="justify-content:flex-start" onclick="switchTo('${id}')">${id===DB.cur?'✓ ':''}${esc(x.profile.name||'בלי שם')}</button>${Object.keys(DB.people).length>1?`<button class="btn sm" onclick="delPerson('${id}')">🗑️</button>`:''}</div>`).join('')}
- <button class="btn full" style="margin-top:10px" onclick="newPerson()">+ אדם חדש</button><button class="btn full" style="margin-top:10px" onclick="$('impFile').click()">📂 טעינת תיק מקובץ</button>`)}
+ <button class="btn full" style="margin-top:10px" onclick="newPerson()">+ אדם חדש</button><button class="btn full" style="margin-top:10px" onclick="admLocked()?admNo():$('impFile').click()">📂 טעינת תיק מקובץ</button>`)}
 function switchTo(id){DB.cur=id;ME=DB.people[id];save();closeSheet();go('today')}
 function newPerson(){const id='p'+Date.now();DB.people[id]=blank();DB.people[id].profile.versDef='reg';switchTo(id);go('profile')}
-function delPerson(id){if(!confirm('למחוק את כל הנתונים של '+(DB.people[id].profile.name||'האדם הזה')+'?'))return;delete DB.people[id];if(DB.cur===id)DB.cur=Object.keys(DB.people)[0];ME=DB.people[DB.cur];save();closeSheet();render()}
+function delPerson(id){if(admLocked()&&admNo())return;if(!confirm('למחוק את כל הנתונים של '+(DB.people[id].profile.name||'האדם הזה')+'?'))return;delete DB.people[id];if(DB.cur===id)DB.cur=Object.keys(DB.people)[0];ME=DB.people[DB.cur];save();closeSheet();render()}
 function exportData(){const b=new Blob([JSON.stringify({diet1:1,person:ME},null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=`diet-${P().name||'backup'}-${TODAY()}.json`;a.click()}
-$('impFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const j=JSON.parse(await f.text());const per=j.person||j;if(!per.profile)throw 0;
+$('impFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(admLocked()){admNo();return}try{const j=JSON.parse(await f.text());const per=j.person||j;if(!per.profile)throw 0;
  const x=Object.assign(blank(),per);x.profile=Object.assign(blank().profile,per.profile);const id='p'+Date.now();
  const same=Object.entries(DB.people).find(([,v])=>v.profile.name&&v.profile.name===x.profile.name);
  if(same&&confirm(`כבר יש תיק של ${x.profile.name}. להחליף אותו בקובץ?`)){DB.people[same[0]]=x;DB.cur=same[0]}else{DB.people[id]=x;DB.cur=id}
