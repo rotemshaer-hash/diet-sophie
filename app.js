@@ -1,4 +1,4 @@
-const VER='22.12-15';
+const VER='22.12-16';
 // הצילום מופיע רק כשהשרת מוכן (או כשיש מפתח אישי בטלפון)
 let CAM=false;try{CAM=localStorage.getItem('diet-aip')==='1'||!!(localStorage.getItem('sc2-ai')||localStorage.getItem('diet-gem'))}catch(e){}
 'use strict';
@@ -195,6 +195,8 @@ function pickMeal(slot,avoid,d,flt){let all=poolFor(slot,d);if(flt){const e=all.
  // לבותירוקסין: ארוחת הבוקר בלי מוצרי חלב וסויה, כי סידן וסויה מפריעים לספיגת התרופה
  if(slot==='b'&&levo()){const free=m=>!m.i.some(([k])=>FOODS[k].t.some(t=>t==='dairy'||t==='soy'));const nb=pool.filter(free);pool=nb.length?nb:all.filter(free)}
  if(!pool.length)pool=all;if(!pool.length)pool=MEALS.filter(m=>!isCustom(m)&&m.s.includes(slot)&&mealOK(m)&&(!flt||flt(m)));if(!pool.length)return null;
+ // בוקר: סנדוויץ׳ הוא האפשרות הראשית (מה שישראלים אוכלים בבוקר), השאר בהחלפה
+ if(slot==='b'){const sw=pool.filter(m=>SAND.has(m.id));if(sw.length)pool=sw}
  const cook=slot==='d'&&d&&P().left!==false&&boxDay(addDays(d,1));const w=pool.map(m=>Math.exp((mealScore(m)+stapleBonus(m))/(slot==='t'?60:12))*(cook&&COOKED.has(m.id)?4:1));let x=rnd()*w.reduce((a,b)=>a+b,0);for(let i=0;i<pool.length;i++){x-=w[i];if(x<=0)return pool[i]}return pool[0]}
 // כמויות מדויקות ליום: המנוע פוגע ביעד הקלוריות והחלבון עם כמויות שאפשר למדוד, ושומר על תקרת עומס הסוכר
 // תוספת חלבון מתחלפת: כל יום אחרת (לפי התאריך), לא כמו אתמול, ומה שסימנת כאהוב קודם
@@ -392,7 +394,7 @@ const admNo=()=>{toast('🔒 נעול. פותחים עם קוד המנהל במ�
 let MPS='b',MPD=0,MPQ='';
 const MPSL=[['b','בוקר'],['l','צהריים'],['s','ביניים'],['d','ערב'],['t','פינוק'],['x','חלבון']];
 function mpList(sl){let L;if(sl==='x')L=PROTX.map(mealById).filter(m=>m&&mealOK0(m)&&slotOK(m,'s'));else{const U=new Set();for(let i=0;i<7;i++)poolFor(sl,addDays(TODAY(),i),false,true).forEach(m=>U.add(m));L=[...U]}
- return L.sort((a,b)=>(mLove(b)-mLove(a))||(mBan(a)-mBan(b))||(!!b.user-!!a.user))}
+ return L.sort((a,b)=>(mLove(b)-mLove(a))||(mBan(a)-mBan(b))||(!!b.user-!!a.user)||(sl==='b'?SAND.has(b.id)-SAND.has(a.id):0))}
 function menuPick(sl){if(sl)MPS=sl;MPQ='';openSheet(`<h2>❤️ בחירת התפריט שלי</h2><p class="muted small" style="margin-top:-4px">לחיצה אחת: ❤️ אהוב עליי. עוד לחיצה: 🚫 לא בשבילי. שלישית: מבטל. כשיש לפחות 3 מנות ❤️ בארוחה, התפריט נבנה רק מהן. מה שמסומן 🚫 לא יופיע.</p>
  <div class="seg mpseg" role="tablist">${MPSL.map(([k,n])=>`<button id="mpt_${k}" aria-pressed="${k===MPS}" onclick="MPS='${k}';drawMP()">${n}<small id="mpc_${k}"></small></button>`).join('')}</div>
  <input class="in" id="mpq" placeholder="🔎 חיפוש מנה" oninput="MPQ=this.value.trim();drawMP()" style="margin:10px 0 4px">
@@ -589,7 +591,7 @@ function altsFor(d,i,n=3){const day=ME.plan.days.find(x=>x.date===d),m=day&&day.
  const slot=m.slot==='x'?'s':m.slot,inDay=new Set(day.meals.map(x=>x.id)),di=ME.plan.days.indexOf(day);
  const recent=new Set(ME.plan.days.slice(Math.max(0,di-2),di).flatMap(x=>x.meals.map(y=>y.id)));
  const cur=mealById(m.id),used=new Set([cur&&mainP(cur)]);
- const kt=mealTime(day,m).t,kc=kCtx(day,i),pool=poolFor(slot,d,true).filter(x=>!inDay.has(x.id)&&(m.slot==='x'||m.auto||kOK(x,kt,kc))).map(x=>({x,s:mealScore(x)+stapleBonus(x)-(recent.has(x.id)?15:0)})).sort((a,b)=>b.s-a.s);
+ const kt=mealTime(day,m).t,kc=kCtx(day,i),pool=poolFor(slot,d,true).filter(x=>!inDay.has(x.id)&&(m.slot==='x'||m.auto||kOK(x,kt,kc))).map(x=>({x,s:mealScore(x)+stapleBonus(x)-(recent.has(x.id)?15:0)+(slot==='b'&&SAND.has(x.id)?40:0)})).sort((a,b)=>b.s-a.s);
  const pick=[];for(const pass of[0,1])for(const c of pool){if(pick.length>=n)break;if(pick.includes(c.x))continue;const mp=mainP(c.x);if(!pass&&used.has(mp))continue;used.add(mp);pick.push(c.x)}
  const out=pick.map(x=>{const c={date:d,meals:day.meals.map(y=>({id:y.id,slot:y.slot,auto:y.auto,left:y.left}))};c.meals[i].id=x.id;c.meals[i].left=0;fitDay(c);
   const f=c.meals.find(y=>y.id===x.id)||{a:x.i};return{id:x.id,a:f.a,N:ENG.nut(f.a)}});
@@ -612,7 +614,7 @@ function reroll(d,i){const day=ME.plan.days.find(x=>x.date===d),m=day.meals[i];s
 // ===== מסך: קניות =====
 const CATS=['🥦 ירקות','🍎 פירות','🥩 חלבון','🥛 חלב וגבינות','🌾 דגנים, לחם וקטניות','🥫 שימורים','🍪 מתוקים ופינוקים','🕯️ לשבת','🫒 שונות','🧻 אחר'];
 const GROUP=k=>{const t=FOODS[k].t;if(['challah','kugel','chamin','gefilte','matbucha','eggsal','shabcake','yeastp'].includes(k))return'🕯️ לשבת';if(['tuna','sardine','crushed','corn','chickpea'].includes(k))return'🥫 שימורים';if(['croissant','choccookie','biscuit','yeastcake','cheesecake','brownie','icecream','rugelach','cerbar','milkchoc','halva','waffle','darkchoc'].includes(k))return'🍪 מתוקים ופינוקים';if(t.includes('meat')||t.includes('fish')||t.includes('egg')||k==='tofu'||k==='falafel')return'🥩 חלבון';if(t.includes('dairy'))return'🥛 חלב וגבינות';
- if(['oats','rice','quinoa','bulgur','buckwheat','pasta','bread','pita','tortilla','lbread','fcereal','corncake','speltcake','wbread','rpita','rpasta','wrice','brice','rtort','ricecake','lentil','chickpea','edamame','couscous','ptitim','cracker','gfbread','gfwrap','gfpasta','gfoats'].includes(k))return'🌾 דגנים, לחם וקטניות';
+ if(['oats','rice','quinoa','bulgur','buckwheat','pasta','bread','pita','tortilla','lbread','fcereal','corncake','speltcake','wbread','rpita','rpasta','wrice','brice','rtort','ricecake','lentil','chickpea','edamame','couscous','ptitim','cracker','gfbread','gfwrap','gfpasta','gfoats','spelt','rye','sour','roll'].includes(k))return'🌾 דגנים, לחם וקטניות';
  if(['banana','apple','orange','clementine','kiwi','grapefruit','berries','dates','lemon','avocado','pear','grapes','watermelon'].includes(k))return'🍎 פירות';
  if(['tomato','cucumber','pepper','onion','carrot','broccoli','zucchini','mushroom','lettuce','spinach','cabbage','gbeans','crushed','sweetp','potato','corn','peas','eggplant','cauli'].includes(k))return'🥦 ירקות';return'🫒 שונות'};
 function weekList(w=pkgWin()){const t=w.from,e=w.to,m={};
@@ -1017,7 +1019,7 @@ function reportHTML(){const X=reportData(),p=X.p,row=(a,b)=>b?`<tr><th style="wi
  const pr=[];if(X.sg){pr.push('עומס גליקמי מוגבל לכל ארוחה: עד 20 בארוחה עיקרית ועד 12 בארוחת ביניים.','בלי משקאות ממותקים ומיצים. ירקות וחלבון לפני הפחמימה, והליכה של 10 דקות אחרי ארוחה עיקרית.')}
  if(X.lv)pr.push('לבותירוקסין עם הקימה על בטן ריקה. ארוחת בוקר שעה אחרי, בלי מוצרי חלב וסויה. חלב, סידן וברזל רק 4 שעות אחרי הכדור.');
  pr.push(`חלבון: ${X.rest.protein} ג׳ ביום, מחולק בין הארוחות.`,'ארוחה אחרונה כ-3 שעות לפני השינה.','ביום אימון מוחזרים לתפריט 85% מהקלוריות שנשרפו באימון.');
- return `<h1>סיכום תזונה ומדדים${p.name?': '+esc(p.name):''}</h1><div class="g">הופק ב-${fmtD(X.t)}.${X.t.slice(0,4)} מהאפליקציה "הדיאטה שלי". זה סיכום של נתונים שהוזנו על ידי המשתמש ושל חישובי האפליקציה, ולא מסמך רפואי.</div>
+ return `<h1>סיכום תזונה ומדדים${p.name?': '+esc(p.name):''}</h1><div class="g">הופק ב-${fmtD(X.t)}.${X.t.slice(0,4)} מהאפליקציה "דיאטה.סוף". זה סיכום של נתונים שהוזנו על ידי המשתמש ושל חישובי האפליקציה, ולא מסמך רפואי.</div>
  <h2>פרטים</h2><table>${row('גיל / מין',`${p.age||'—'} · ${p.sex==='m'?'גבר':'אישה'}`)}${row('גובה',p.h?p.h+' ס"מ':'')}${row('משקל (מגמה מוחלקת)',`${r(X.kg,1)} ק"ג${X.bmi?` · BMI ${r(X.bmi,1)}`:''}`)}${row('אחוז שומן',+p.fat?p.fat+'%':'')}${row('היקף מותניים',X.waist?`${X.waist.waist} ס"מ (${fmtD(X.waist.date)})`:'')}${row('מטרה',`${GO[p.goal]||''}${+p.goalW?` · יעד ${p.goalW} ק"ג`:''}`)}${row('שינה',+p.sleep?p.sleep+' שעות בלילה':'')}
  ${row('אבחנות',[...(p.diag||[]).map(k=>esc(DIAG[k]?.n||k)),...(p.diagX||[]).map(x=>esc(x)+' (הוזן ידנית, לבדיקה מול רופא/ה)')].join(', '))}${row('תרופות',(p.meds||[]).map(esc).join(', '))}${row('אלרגיות / הימנעות',[...(p.allergy||[]).map(k=>esc(ALLERGY[k]||k)),...(p.allergyX||[]).map(esc)].join(', '))}</table>
  ${X.labs.length?`<h2>בדיקות דם</h2><table><tr><th>בדיקה</th><th>ערך</th><th>טווח</th><th>מצב</th><th>תאריך</th><th>קודם</th></tr>${X.labs.filter(l=>l.s!=='ok').map(l=>`<tr><td>${esc(l.n)}</td><td class="${l.s!=='ok'?'flag':''}">${l.v} ${esc(l.u)}</td><td><bdi dir="ltr">${l.rg}</bdi></td><td class="${l.s!=='ok'?'flag':''}">${LB[l.s]}</td><td>${fmtD(l.date)}.${l.date.slice(2,4)}</td><td>${l.prev}</td></tr>`).join('')}</table>${X.labs.some(l=>l.s==='ok')?`<p style="margin:8px 0 0"><b>בטווח התקין:</b> ${X.labs.filter(l=>l.s==='ok').map(l=>`${esc(l.n)} ${l.v}`).join(' · ')}</p>`:''}`:''}
