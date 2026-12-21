@@ -1,4 +1,4 @@
-const VER='21.12-3';
+const VER='21.12-4';
 'use strict';
 // ===== עזרים =====
 const $=id=>document.getElementById(id);
@@ -149,7 +149,8 @@ const ordered=day=>day.meals.map((m,i)=>[m,i,mealTime(day,m).t??9999]).sort((a,b
 const workDay=d=>(P().workDays||[0,1,2,3,4]).includes(wd(d));const lunchMode=d=>workDay(d)?(P().lunch||'buy'):'home';
 // בוקר לחוץ בימי עבודה: רק ארוחות בוקר של עד 5 דקות, ומנה קטנה יותר
 const quickB=d=>workDay(d)&&P().bfast!=='normal';const boxDay=d=>lunchMode(d)==='box';
-const simpleOK=m=>P().simple===false||!SPECIAL.has(m.id);
+const vegDiet=()=>['veg','vegan'].includes(P().diet);
+const simpleOK=m=>P().simple===false||vegDiet()||!SPECIAL.has(m.id);
 function slotsFor(d){return dplan(d).slots.map(x=>x.slot)}
 function slotsForOld(d){const W=dayWorkouts(d);if(!W.length)return['b','l','s','d'];
  // אימון קצר עם סוכר גבוה: לא צריך פחמימה לפני, רק חלבון אחרי
@@ -341,7 +342,7 @@ const inTxt=m=>m<=0?'עכשיו':m<60?`בעוד ${m} דק׳`:`בעוד ${Math.fl
 // הדבר הבא: פעולה אחת ברורה
 function nextCard(d,ev){const n=nowM(),act1=e=>(e.k==='meal'||e.k==='work')&&!e.done,x=ev.find(e=>act1(e)&&e.t>=n-150)||ev.find(e=>e.t>=n),late=ev.filter(e=>e.k==='meal'&&!e.done&&e.t<n-150);
  if(!x)return `<div class="card next"><div class="eyebrow">היום הסתיים</div><div class="nt">לילה טוב 🌙</div><div class="small muted">מחר בבוקר מחכה כאן סדר יום חדש.</div></div>`;
- let act='';if(x.k==='meal')act=`<div class="grid2" style="margin-top:12px"><button class="btn pri" onclick="toggleEat('${d}',${x.i})">✓ אכלתי</button><button class="btn" onclick="plateSheet()">📸 אכלתי משהו אחר</button></div>`;
+ let act='';if(x.k==='meal')act=`<div class="grid2" style="margin-top:12px"><button class="btn pri" onclick="toggleEat('${d}',${x.i})">✓ אכלתי</button><button class="btn" onclick="altSheet('${d}',${x.i})">🔄 להחליף ארוחה</button></div><button class="btn full sm" style="margin-top:8px" onclick="plateSheet()">📸 אכלתי משהו אחר</button>`;
  else if(x.k==='work')act=`<button class="btn pri full" style="margin-top:12px" onclick="workoutSheet()">✓ סיימתי, לרשום את האימון</button>`;
  return `<div class="card next"><div class="row"><span class="eyebrow grow">הדבר הבא${x.lab?' · '+x.lab:''}</span><span class="pill">${ENG.M2T(x.t)} · ${x.t<n-20?'מחכה לסימון':inTxt(x.t-n)}</span></div>
  <div class="row" style="margin-top:8px;align-items:flex-start"><span class="nem">${x.e}</span><div class="grow"><div class="nt">${x.h}</div>${x.kc?`<div class="small muted tnum">${x.kc} קל׳ · ${x.pr} ג׳ חלבון</div>`:''}${x.s?`<div class="small muted">${x.s}</div>`:''}</div></div>${act}
@@ -349,7 +350,7 @@ function nextCard(d,ev){const n=nowM(),act1=e=>(e.k==='meal'||e.k==='work')&&!e.
 function dayCard(d,day,ev){const R=dplan(d),sg=sugarIssue(),lv=levo(),p=P(),n=d===TODAY()?nowM():-1;ev=ev||dayEvents(d,day);let h=`<div class="card"><h2>סדר היום</h2><div class="tl">`,put=n<0;
  const nowEl=()=>`<div class="nowl"><span>עכשיו ${ENG.M2T(n)}</span></div>`;
  ev.forEach(e=>{if(!put&&e.t>n){h+=nowEl();put=true}
-  h+=`<div class="ev${n>=0&&e.t<=n&&!(e.k==='meal'&&!e.done)?' past':''}${e.done?' ok':''}"><time>${ENG.M2T(e.t)}</time><i>${e.e}</i><div class="grow"><b>${e.h}</b>${e.s?`<span>${e.s}</span>`:''}</div>${e.k==='meal'?`<button class="done" aria-pressed="${!!e.done}" onclick="toggleEat('${d}',${e.i})" aria-label="אכלתי">✓</button>`:''}</div>`});
+  h+=`<div class="ev${n>=0&&e.t<=n&&!(e.k==='meal'&&!e.done)?' past':''}${e.done?' ok':''}"><time>${ENG.M2T(e.t)}</time><i>${e.e}</i><div class="grow"><b>${e.h}</b>${e.s?`<span>${e.s}</span>`:''}</div>${e.k==='meal'?`${e.done?'':`<button class="swap" onclick="altSheet('${d}',${e.i})" aria-label="להחליף ארוחה">🔄</button>`}<button class="done" aria-pressed="${!!e.done}" onclick="toggleEat('${d}',${e.i})" aria-label="אכלתי">✓</button>`:''}</div>`});
  if(!put)h+=nowEl();h+='</div>';
  if((p.work||'desk')==='desk'||p.work==='mix')h+=`<div class="note small"><b>🪑 בעבודה: לקום כל חצי שעה ל-2-3 דקות הליכה</b>${sg?'הפסקות הליכה קצרות מורידות את הסוכר אחרי האוכל יותר מעמידה במקום.':'ישיבה רצופה מורידה את השריפה היומית.'}</div>`;
  if(R.W.some(w=>w.s==null))h+=`<p class="tiny">לאימון של היום אין שעה. אפשר להוסיף שעה באימונים הקבועים (מסך "אני"), ואז הארוחות יסתדרו סביבו.</p>`;
@@ -495,7 +496,7 @@ function reroll(d,i){const day=ME.plan.days.find(x=>x.date===d),m=day.meals[i];s
  const kt=mealTime(day,m).t,kc=kCtx(day,i),nm=pickMeal(m.slot==='x'?'s':m.slot,new Set(day.meals.map(x=>x.id)),d,x=>kOK(x,kt,kc));if(nm){m.id=nm.id;m.left=0;fitDay(day);save();render()}}
 
 // ===== מסך: קניות =====
-const GROUP=k=>{const t=FOODS[k].t;if(t.includes('meat')||t.includes('fish')||t.includes('egg')||k==='tofu')return'🥩 חלבון';if(t.includes('dairy'))return'🥛 חלב וגבינות';
+const GROUP=k=>{const t=FOODS[k].t;if(t.includes('meat')||t.includes('fish')||t.includes('egg')||k==='tofu'||k==='falafel')return'🥩 חלבון';if(t.includes('dairy'))return'🥛 חלב וגבינות';
  if(['oats','rice','quinoa','bulgur','buckwheat','pasta','bread','pita','tortilla','ricecake','lentil','chickpea','edamame','couscous','ptitim','cracker','gfbread','gfwrap','gfpasta','gfoats'].includes(k))return'🌾 דגנים, לחם וקטניות';
  if(['banana','apple','orange','clementine','kiwi','grapefruit','berries','dates','lemon','avocado','pear','grapes','watermelon'].includes(k))return'🍎 פירות';
  if(['tomato','cucumber','pepper','onion','carrot','broccoli','zucchini','mushroom','lettuce','spinach','cabbage','gbeans','crushed','sweetp','potato','corn','peas','eggplant','cauli'].includes(k))return'🥦 ירקות';return'🫒 שונות'};
@@ -743,7 +744,8 @@ function vProfile(){const p=P(),T=targets();const chips=(arr,opts,field)=>Object
  <button class="btn pri full" style="margin-top:12px" onclick="stapleApply()">בנה תפריט מהמוצרים שלי</button></div>`}
  h+=`<div class="card"><h2>🍴 אוכל</h2><h3>אוהב/ת</h3>${tagList('likes','למשל: סלמון, חומוס')}<h3>לא אוכל/ת</h3>${tagList('dislikes','למשל: פטריות, טונה')}
  <h3>אלרגיות / רגישויות</h3><div>${chips(p.allergy||[],ALLERGY,'allergy')}</div>
- <label class="f"><span>סגנון תזונה</span><select class="in" onchange="setP('diet',this.value)">${[['all','הכל'],['pesc','בלי בשר (דגים כן)'],['veg','צמחוני'],['vegan','טבעוני']].map(([k,n])=>`<option value="${k}" ${p.diet===k?'selected':''}>${n}</option>`).join('')}</select></label></div>`;
+ <label class="f"><span>סגנון תזונה</span><select class="in" onchange="setP('diet',this.value)">${[['all','הכל'],['pesc','בלי בשר (דגים כן)'],['veg','צמחוני'],['vegan','טבעוני']].map(([k,n])=>`<option value="${k}" ${p.diet===k?'selected':''}>${n}</option>`).join('')}</select></label>
+ ${p.diet==='vegan'?`<div class="note small">🌱 החלבון מגיע מקטניות, טופו, אדממה, טחינה ואגוזים.<div style="margin-top:6px">${MD} בתפריט טבעוני צריך תוסף ויטמין B12, ולבדוק ברזל, ויטמין D ואומגה 3 בבדיקות הדם.</div></div>`:p.diet==='veg'?`<div class="note small">🥚 החלבון מגיע מביצים, גבינות, יוגורט, קטניות וטופו.</div>`:''}</div>`;
  h+=`<div class="card"><h2>🩺 בריאות ${MD}</h2><h3>אבחנות</h3><div>${chips(p.diag||[],Object.fromEntries(Object.entries(DIAG).map(([k,d])=>[k,d.n])),'diag')}</div>
  <h3>תרופות ותוספים</h3>${tagList('meds','שם התרופה + מינון')}
  ${medHits().length?`<p class="tiny">זוהו: ${medHits().map(m=>esc(m.n)).join(', ')}</p>`:''}</div>`;
@@ -756,7 +758,7 @@ function schedTime(i){const t=prompt('באיזו שעה האימון? למשל 1
 function nextRest(){for(let i=0;i<7;i++){const d=addDays(TODAY(),i);if(!dayWorkouts(d).length)return d}return TODAY()}
 function setP(f,v,num){P()[f]=num?(v===''?'':+v):v;if(f==='w'&&+v){ME.weights=ME.weights.filter(x=>x.date!==TODAY());ME.weights.push({date:TODAY(),kg:+v})}
  if(f==='work')P().act=WORK[v][1];
- if(ME.plan){if(f==='lunch'||f==='simple'||f==='bfast')rebuildFrom();else if(f==='wake'||f==='bed'||f==='out'||f==='back'||f==='work'||f==='steps'||f==='w')resync();else refit()}save();render()}
+ if(ME.plan){if(f==='lunch'||f==='simple'||f==='bfast'||f==='diet'){ALTC={};rebuildFrom();refit()}else if(f==='wake'||f==='bed'||f==='out'||f==='back'||f==='work'||f==='steps'||f==='w')resync();else refit()}save();render()}
 // בונה מחדש את התפריט מהיום והלאה (ימים שכבר סומנו בהם ארוחות נשארים)
 function setGF(on){const p=P(),a=p.allergy=(p.allergy||[]).filter(x=>x!=='gluten');if(on)a.push('gluten');ALTC={};if(ME.plan){rebuildFrom();refit()}save();render();toast(on?'התפריט נבנה מחדש בלי גלוטן':'התפריט נבנה מחדש')}
 function rebuildFrom(){DPC={};let prev=[];ME.plan.days.forEach((day,i)=>{if(day.date>=TODAY()&&!locked(day.date)&&!ME.log.some(x=>x.date===day.date&&x.src==='plan')){seed=hash(day.date+Date.now());ME.plan.days[i]=buildDay(day.date,prev,ME.plan.days[i-1])}prev=[...prev.slice(-8),...ME.plan.days[i].meals.map(m=>m.id)]})}
@@ -946,12 +948,13 @@ function sweetSheet(){const d=TODAY(),day=ME.plan.days.find(x=>x.date===d),T=tar
 
 // ===== 3. אוכל בחוץ =====
 let EO=0;
-const outOK=pl=>excl().has('gluten')&&pl.gf?pl.gf:pl.ok;
+// אוכל בחוץ: לצמחוני ולטבעוני רשימה משלו, ובלי גלוטן מסננים מה שיש בו גלוטן
+function outOK(pl){const g=excl().has('gluten'),dt=P().diet;if(vegDiet()&&pl.v){const L=pl.v.filter(x=>!(g&&x[3].includes('g'))&&!(dt==='vegan'&&x[3].includes('a')));if(L.length)return L}return g&&pl.gf?pl.gf:pl.ok}
 function outSheet(sel){const d=TODAY(),def=sel!=null?sel:nearMeal(d,true),pl=EATOUT[EO],gf=excl().has('gluten')&&pl.gf,sg=sugarIssue(),hasPlan=!inTrip(d)&&ME.plan.days.some(x=>x.date===d);
  openSheet(`<h2>🍽️ אוכל בחוץ</h2><p class="muted small">מה הכי כדאי להזמין, בלי צילום. המספרים הם הערכה למנה רגילה.</p>
  <div style="display:flex;flex-wrap:wrap">${EATOUT.map((x,i)=>`<button class="chip" aria-pressed="${i===EO}" onclick="EO=${i};outSheet(+(($('ooI')||{}).value??-1))">${x.e} ${esc(x.n)}</button>`).join('')}</div>
  ${hasPlan&&openMeals(d).length?`<label class="f"><span>במקום איזו ארוחה?</span>${mealSel(d,'ooI',def,'בנוסף לתפריט')}</label>`:''}
- <h3>✅ כדאי${gf?' · בלי גלוטן':''}</h3>${outOK(pl).map(([n,k,p],j)=>optCard(pl.e,n,null,{k,p},'',`<button class="btn pri full sm" style="margin-top:8px" onclick="outLog(${j})">אכלתי את זה</button>`)).join('')}
+ <h3>✅ כדאי${vegDiet()?(P().diet==='vegan'?' · טבעוני':' · צמחוני'):''}${gf?' · בלי גלוטן':''}</h3>${outOK(pl).map(([n,k,p],j)=>optCard(pl.e,n,null,{k,p},'',`<button class="btn pri full sm" style="margin-top:8px" onclick="outLog(${j})">אכלתי את זה</button>`)).join('')}
  <h3>✋ פחות כדאי</h3><div class="note small">${pl.no.map(esc).join(' · ')}</div>
  ${gf?`<div class="note small"><b>🌾 בלי גלוטן</b>${esc(pl.gt)}</div>`:''}<div class="note small"><b>💡 טיפ</b>${esc(pl.tip)}${sg?' עם סוכר גבוה: ירקות וחלבון קודם, פחמימה בסוף, ו-10 דקות הליכה אחרי.':''}</div>`)}
 function outLog(j){const d=TODAY(),it=outOK(EATOUT[EO])[j],s=$('ooI'),i=s?+s.value:-1;
