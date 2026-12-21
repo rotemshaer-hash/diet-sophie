@@ -13,6 +13,9 @@ const FOODS={
  tilapia:{n:'פילה אמנון',v:[96,20,0,1.7,0,0,52,.6],q:'פילה אמנון',t:['fish']},
  denis:{n:'דניס (משקל פילה)',v:[120,20,0,4.5,0,0,70,1.2],q:'דניס',t:['fish']},
  tuna:{n:'טונה במים',v:[116,26,0,1,0,0,320,.3],q:'טונה במים',t:['fish','purine']},
+ tunaoil:{n:'טונה בשמן (מסוננת)',v:[198,27,0,10,0,0,350,1.6],q:'טונה בשמן',t:['fish','purine']},
+ creaml:{n:'גבינת שמנת 16%',v:[190,8,4,16,0,4,400,10],q:'גבינת שמנת 16%',t:['dairy']},
+ cream30:{n:'גבינת שמנת 30%',v:[290,6,3,28,0,3,350,18],q:'גבינת שמנת 30%',t:['dairy']},
  sardine:{n:'סרדינים',v:[208,25,0,11.5,0,0,505,1.5],q:'סרדינים',t:['fish','purine']},
  egg:{n:'ביצים',v:[143,12.6,.7,9.5,0,.4,142,3.1],q:'ביצים',u:58,uName:'ביצה',pack:12,t:['egg']},
  cottage:{n:"קוטג' 5%",v:[96,11,1.5,5,0,1.5,380,3.2],q:"קוטג' 5%",t:['dairy']},
@@ -253,6 +256,7 @@ const MEALS=[
  {id:'quinhum',n:'קערת קינואה, גרגירי חומוס וירקות (מוכנה מאתמול)',e:'🥗',s:['b','l','d'],i:[['quinoa',40],['chickpea',100],['cucumber',100],['tomato',100],['tahini',12],['lemon',10]]},
  {id:'post8',n:'אדממה ותפוח',e:'🫛',s:['post','s'],i:[['edamame',120],['apple',120]]},
  {id:'humtoast',n:'לחם מלא עם חומוס, עגבנייה ומלפפון',e:'🥪',s:['b','s'],i:[['bread',60],['hummus',60],['tomato',100],['cucumber',100]]},
+ {id:'crtoast',n:'לחם מלא עם גבינת שמנת, עגבנייה ומלפפון',e:'🥯',s:['b','d'],i:[['bread',60],['creaml',30],['tomato',100],['cucumber',100]]},
  {id:'pbtoast',n:'לחם מלא עם חמאת בוטנים ותפוח',e:'🥜',s:['b'],i:[['bread',60],['pbutter',15],['apple',100]]},
  {id:'avtoast',n:'לחם מלא עם אבוקדו, עגבנייה ושקדים',e:'🥑',s:['b'],i:[['bread',60],['avocado',50],['tomato',100],['almond',15]]},
  {id:'lentbowl',n:'מג׳דרה טבעונית: עדשים, אורז, סלט וטחינה',e:'🍛',s:['l','d'],i:[['lentil',60],['rice',35],['onion',60],['oil',6],['tahini',15],['cucumber',100],['tomato',100]]},
@@ -368,9 +372,9 @@ const VERS=[{b:'bread',n:'לחם',o:[['bread','מלא'],['wbread','לבן'],['lb
  {b:'pasta',n:'פסטה',o:[['pasta','מלאה'],['rpasta','רגילה']],reg:'rpasta'},{b:'rice',n:'אורז',o:[['rice','בסמטי'],['wrice','לבן'],['brice','מלא']],reg:'wrice'},
  {b:'tortilla',n:'טורטייה',o:[['tortilla','מלאה'],['rtort','רגילה']],reg:'rtort'},{b:'beef',n:'בשר טחון',o:[['beef','רזה'],['rbeef','רגיל']],reg:'rbeef'},
  {b:'cottage',n:"קוטג'",o:[['cottage','5%'],['cottage9','9%']],reg:'cottage'},{b:'white',n:'גבינה לבנה',o:[['white','5%'],['white9','9%']],reg:'white'},
- {b:'gouda',n:'גבינה צהובה',o:[['gouda','9%'],['gouda22','22%']],reg:'gouda22'},{b:'labane',n:'לבנה',o:[['labane','5%'],['labane9','9%']],reg:'labane'},{b:'milk',n:'חלב',o:[['milk','1%'],['milk3','3%']],reg:'milk3'},
+ {b:'tuna',n:'טונה',o:[['tuna','במים'],['tunaoil','בשמן']],reg:'tunaoil'},{b:'creaml',n:'גבינת שמנת',o:[['creaml','16%'],['cream30','30%']],reg:'cream30'},{b:'gouda',n:'גבינה צהובה',o:[['gouda','9%'],['gouda22','22%']],reg:'gouda22'},{b:'labane',n:'לבנה',o:[['labane','5%'],['labane9','9%']],reg:'labane'},{b:'milk',n:'חלב',o:[['milk','1%'],['milk3','3%']],reg:'milk3'},
  {b:'tahini',n:'טחינה',o:[['tahini','גולמית'],['wtahini','מלאה']],reg:'tahini'}];
-const VNAME={lbread:[/(לחם|טוסט) מלא/g,'$1 קל'],wbread:[/(לחם|טוסט) מלא/g,'$1'],rpita:[/פיתה מלאה/g,'פיתה'],rpasta:[/פסטה מלאה/g,'פסטה'],rtort:[/טורטייה מלאה/g,'טורטייה'],brice:[/אורז(?! מלא)/g,'אורז מלא'],rbeef:[/ רזה/g,''],wtahini:[/טחינה(?! מלאה)/g,'טחינה מלאה']};
+const VNAME={tunaoil:[/טונה במים/g,'טונה בשמן'],lbread:[/(לחם|טוסט) מלא/g,'$1 קל'],wbread:[/(לחם|טוסט) מלא/g,'$1'],rpita:[/פיתה מלאה/g,'פיתה'],rpasta:[/פסטה מלאה/g,'פסטה'],rtort:[/טורטייה מלאה/g,'טורטייה'],brice:[/אורז(?! מלא)/g,'אורז מלא'],rbeef:[/ רזה/g,''],wtahini:[/טחינה(?! מלאה)/g,'טחינה מלאה']};
 // תוספות חלבון: מתחלפות כל יום, לא רק מוצרי חלב
 // מוצרי פיטנס ודיאט: אפשר לכבות בפרופיל
 const FIT=new Set(['fcer','fcersoy','fbar','pbarm','pdr','corncot','speltav','yog0f']);
