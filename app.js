@@ -1,4 +1,4 @@
-const VER='22.12-5';
+const VER='22.12-6';
 'use strict';
 // ===== עזרים =====
 const $=id=>document.getElementById(id);
@@ -72,7 +72,7 @@ function weights(){const p=P(),dg=p.diag||[],L=latest(),hi=k=>L[k]&&+L[k].v>rang
 const levo=()=>medHits().some(m=>/תירוקס/.test(m.n));
 function sugarIssue(){const L=latest(),hi=k=>L[k]&&+L[k].v>rangeOf(L[k]).hi;return(P().diag||[]).some(k=>k==='pre'||k==='t2d')||hi('a1c')||hi('glu')}
 function medHits(){const t=(P().meds||[]).join(' ').toLowerCase();return MEDS.filter(m=>m.m.some(x=>t.includes(x.toLowerCase())))}
-function excl(){const p=P(),s=new Set(p.allergy||[]);
+function excl(){const p=P(),s=new Set(p.allergy||[]);if(p.fit===false)s.add('fit');
  if(p.diet==='veg'){s.add('meat');s.add('fish')}if(p.diet==='vegan'){['meat','fish','dairy','egg'].forEach(x=>s.add(x))}if(p.diet==='pesc')s.add('meat');
  (p.diag||[]).forEach(k=>(DIAG[k]?.excl||[]).forEach(x=>s.add(x)));medHits().forEach(m=>(m.excl||[]).forEach(x=>s.add(x)));
  if(s.has('gluten'))s.add('oats');return s}
@@ -134,7 +134,7 @@ function kOK(m,t,ctx){const W=KW()*60;if(!W||!m||t==null)return true;if(isMeat(m
 const kCtx=(day,skip)=>day.meals.filter((x,j)=>j!==skip&&x.slot!=='x'&&!x.auto).map(x=>({m:mealById(x.id),t:mealTime(day,x).t}));
 const kTag=m=>!KW()?'':isMeat(m)?' · 🥩 בשרי':isDairy(m)?' · 🥛 חלבי':'';
 const baseId=id=>String(id).replace(/_gf$/,'');const mLove=m=>(P().mealLike||[]).includes(baseId(m.id)),mBan=m=>(P().mealBan||[]).includes(baseId(m.id));
-function mealOK0(m){return!m.del&&m.i.every(([k])=>foodOK(k))&&(!m.gf||excl().has('gluten'))&&!(KW()&&isMeat(m)&&isDairy(m))}
+function mealOK0(m){return!m.del&&!(P().fit===false&&FIT.has(baseId(m.id)))&&m.i.every(([k])=>foodOK(k))&&(!m.gf||excl().has('gluten'))&&!(KW()&&isMeat(m)&&isDairy(m))}
 const mealOK=m=>mealOK0(m)&&!mBan(m);
 // האם הארוחה מתאימה למשבצת: כשיש בעיית סוכר, בלי מזון שמעלה סוכר מהר ובלי ארוחה שגם במנה קטנה עוברת את התקרה
 function slotOK(m,slot){if(!sugarIssue())return true;if(slot==='t'||TREAT.has(m.id)){const mn=m.i.map(([k,g])=>[k,FOODS[k].u?ENG.stepOf(k):g*.5]);return ENG.nut(mn).gl<=ENG.glCap('t',true)}if(ENG.fastSugar(m.id))return false;return ENG.nut(m.i).gl*.45<=ENG.glCap(slot==='x'?'s':slot,true)}
@@ -325,9 +325,10 @@ $('tabs').onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.t)};
 $('hAv').onclick=()=>peopleSheet();
 $('fab').onclick=()=>plateSheet();
 // רגיל או מלא: מחליף את המוצר בכל המנות (חוץ מהמנות שהמשתמש בנה בעצמו), כולל השם
-const verOf=v=>{const p=P(),x=(p.vers||{})[v.b];return x&&FOODS[x]?x:p.versDef==='reg'?v.reg:v.b};
+const verOf=v=>{const p=P(),x=(p.vers||{})[v.b];return x&&FOODS[x]&&!(p.fit===false&&FOODS[x].t.includes('fit'))?x:p.versDef==='reg'?v.reg:v.b};
 let VSIG='';function applyVers(){const M={};VERS.forEach(v=>{const k=verOf(v);if(k!==v.b)M[v.b]=k});const sig=JSON.stringify(M);if(sig===VSIG)return false;VSIG=sig;
  MEALS.forEach(m=>{if(m.user)return;if(!m.i0){m.i0=m.i;m.n0=m.n}m.i=m.i0.map(([k,g])=>[M[k]||k,g]);let n=m.n0;Object.values(M).forEach(k=>{const r=VNAME[k];if(r&&m.i.some(([x])=>x===k))n=n.replace(r[0],r[1])});m.n=n});ALTC={};return true}
+function setFit(on){P().fit=on;VSIG='';applyVers();ALTC={};if(ME.plan){rebuildFrom();refit()}save();render()}
 function setVer(b,k){const p=P();if(b==='*'){p.versDef=k;p.vers={}}else(p.vers=p.vers||{})[b]=k;if(applyVers()&&ME.plan){rebuildFrom();refit()}save();render()}
 function render(){DPC={};syncCustom();const p=P();if(applyVers()&&ME.plan)refit();$('hAv').textContent=(p.name||'?').trim()[0]||'?';
  const d=new Date();$('hSub').textContent=`${p.name?p.name+' · ':''}יום ${DFULL[d.getDay()]}, ${d.getDate()}.${d.getMonth()+1}`;
@@ -559,7 +560,7 @@ function reroll(d,i){const day=ME.plan.days.find(x=>x.date===d),m=day.meals[i];s
 
 // ===== מסך: קניות =====
 const GROUP=k=>{const t=FOODS[k].t;if(['croissant','choccookie','biscuit','yeastcake','cheesecake','brownie','icecream','rugelach','cerbar','milkchoc','halva','waffle','darkchoc'].includes(k))return'🍪 מתוקים ופינוקים';if(t.includes('meat')||t.includes('fish')||t.includes('egg')||k==='tofu'||k==='falafel')return'🥩 חלבון';if(t.includes('dairy'))return'🥛 חלב וגבינות';
- if(['oats','rice','quinoa','bulgur','buckwheat','pasta','bread','pita','tortilla','wbread','rpita','rpasta','wrice','brice','rtort','ricecake','lentil','chickpea','edamame','couscous','ptitim','cracker','gfbread','gfwrap','gfpasta','gfoats'].includes(k))return'🌾 דגנים, לחם וקטניות';
+ if(['oats','rice','quinoa','bulgur','buckwheat','pasta','bread','pita','tortilla','lbread','fcereal','corncake','speltcake','wbread','rpita','rpasta','wrice','brice','rtort','ricecake','lentil','chickpea','edamame','couscous','ptitim','cracker','gfbread','gfwrap','gfpasta','gfoats'].includes(k))return'🌾 דגנים, לחם וקטניות';
  if(['banana','apple','orange','clementine','kiwi','grapefruit','berries','dates','lemon','avocado','pear','grapes','watermelon'].includes(k))return'🍎 פירות';
  if(['tomato','cucumber','pepper','onion','carrot','broccoli','zucchini','mushroom','lettuce','spinach','cabbage','gbeans','crushed','sweetp','potato','corn','peas','eggplant','cauli'].includes(k))return'🥦 ירקות';return'🫒 שונות'};
 function weekList(w=pkgWin()){const t=w.from,e=w.to,m={};
@@ -819,6 +820,7 @@ function vProfile(){const p=P(),T=targets();const chips=(arr,opts,field)=>Object
  ${p.diet==='vegan'?`<div class="note small">🌱 החלבון מגיע מקטניות, טופו, אדממה, טחינה ואגוזים.<div style="margin-top:6px">${MD} בתפריט טבעוני צריך תוסף ויטמין B12, ולבדוק ברזל, ויטמין D ואומגה 3 בבדיקות הדם.</div></div>`:p.diet==='veg'?`<div class="note small">🥚 החלבון מגיע מביצים, גבינות, יוגורט, קטניות וטופו.</div>`:''}</div>`;
  h+=`<div class="card"><h2>🔁 רגיל או מלא?</h2><p class="small" style="margin:0 0 8px">בוחרים מה אתם באמת קונים. היעד היומי לא משתנה: אם בחרתם משהו עשיר יותר, התפריט מקטין קצת את המנה או מוריד משהו אחר באותו יום.</p>
  <div class="grid2" style="margin-bottom:8px"><button class="btn sm" onclick="setVer('*','reg')">הכל רגיל</button><button class="btn sm" onclick="setVer('*','whole')">הכל מלא ורזה</button></div>
+ <div class="vrow"><b>🏃 מוצרי פיטנס ודיאט</b><div class="seg"><button aria-pressed="${p.fit!==false}" onclick="setFit(true)">כן</button><button aria-pressed="${p.fit===false}" onclick="setFit(false)">רק אוכל רגיל</button></div><div class="tiny">דגני בוקר וחטיפים בסגנון פיטנס, חטיף ומשקה חלבון, לחם קל, פריכיות, יוגורט 0%, משקה שקדים או סויה${sugarIssue()?'. ⚕️ עם סוכר גבוה מוצעים רק המוצרים שלא מקפיצים סוכר, לבדוק מול רופא / דיאטנית':''}</div></div>
  ${VERS.map(v=>{const c=verOf(v),A=FOODS[v.o[0][0]],B=FOODS[c],dk=Math.round(B.v[0]-A.v[0]),df=B.v[4]-A.v[4];return `<div class="vrow"><b>${v.n}</b><div class="seg">${v.o.map(([k,l])=>`<button aria-pressed="${c===k}" onclick="setVer('${v.b}','${k}')">${l}</button>`).join('')}</div>${c!==v.o[0][0]?`<div class="tiny">${dk?`${dk>0?'+':'−'}${Math.abs(dk)} קל׳ ל-100 ג׳`:'כמעט אותן קלוריות'}${Math.abs(df)>=1?` · סיבים: ${r(B.v[4],1)} ג׳ במקום ${r(A.v[4],1)}`:''}${df<-1?', פחות שובע':''}${sugarIssue()&&GI[c]>(GI[v.b]||0)+5?' · ⚕️ עם סוכר גבוה עדיף מלא, לבדוק מול רופא / דיאטנית':''}</div>`:''}</div>`}).join('')}</div>`;
  h+=`<div class="card"><h2>🩺 בריאות ${MD}</h2><h3>אבחנות</h3><div>${chips(p.diag||[],Object.fromEntries(Object.entries(DIAG).map(([k,d])=>[k,d.n])),'diag')}</div>
  <p class="tiny" style="margin:8px 0 0">✍️ אחר: אבחנה שלא ברשימה. היא תופיע בדוח לרופא, אבל התפריט לא משתנה לפיה. ${MD}</p>${tagList('diagX','למשל: אנמיה, מיגרנה')}
