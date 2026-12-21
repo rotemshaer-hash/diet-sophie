@@ -1,4 +1,4 @@
-const VER='21.12-8';
+const VER='22.12-1';
 'use strict';
 // ===== עזרים =====
 const $=id=>document.getElementById(id);
@@ -118,6 +118,11 @@ function notes(){const p=P(),out=[],L=latest();
 
 // ===== תפריט שבועי =====
 const mealById=id=>MEALS.find(m=>m.id===id);
+// תמונה למנה: לפי סוג המנה. אם אין רשת או שהתמונה לא נטענת, נשאר האימוג׳י
+const phOf=m=>{if(!m)return null;const c=MEAL_PH[m.id.replace(/_gf$/,'')]||(m.user||/^c\d|^frtmp/.test(m.id)?'plate_generic':null),p=c&&PHOTO[c];return p?p.id:null};
+const phImg=(m,w,h)=>{const id=phOf(m);return id?`<img src="https://images.unsplash.com/${id}?w=${w}&h=${h||w}&fit=crop&q=70&auto=format" alt="" loading="lazy" decoding="async" onerror="phFail(this)">`:''};
+function phFail(el){const c=el.closest('.hasph');if(c)c.classList.remove('hasph');const b=el.closest('.mph,.nph');(b||el).remove()}
+const phT=(m,z=52)=>`<span class="pt" style="width:${z}px;height:${z}px;font-size:${Math.round(z*.5)}px">${phImg(m,z*2)}${m.e}</span>`;
 // ===== כשרות: בלי בשר וחלב באותה ארוחה, ואחרי ארוחה בשרית מחכים לפני מוצרי חלב =====
 const KW=()=>P().kosher===false?0:(+P().kwait||3);// שעות המתנה, 0 = לא שומרים
 const hasT=(m,t)=>!!m&&m.i.some(([k])=>FOODS[k]&&FOODS[k].t.includes(t));const isMeat=m=>hasT(m,'meat'),isDairy=m=>hasT(m,'dairy');
@@ -337,7 +342,7 @@ const hello=()=>{const h=new Date().getHours();return h<5?'לילה טוב':h<12
 function dayEvents(d,day){const R=dplan(d),sg=sugarIssue(),lv=levo(),p=P(),ev=[];
  ev.push({t:R.wake,e:lv?'💊':'⏰',k:lv?'pill':'info',h:lv?esc((p.meds||[]).find(x=>/תירוק|thyrox|eltrox/i.test(x))||'הכדור לבלוטת התריס'):'קימה',s:lv?'עם הקימה, על בטן ריקה, עם כוס מים. קפה ואוכל רק אחרי שעה':''});
  if(day)ordered(day).forEach(([m,i,t])=>{const M=mealById(m.id);if(!M||t>9000)return;const main=ENG.MAIN.has(m.slot),N=ENG.nut(m.a);
-  ev.push({t,e:M.e,k:'meal',i,done:ME.log.some(x=>x.pk===d+'#'+i),h:esc(M.n),lab:SLOT[m.slot],kc:r(N.k),pr:r(N.p),s:[mealTime(day,m).post?'זו גם ארוחת ההתאוששות מהאימון':'',sg&&main?'ירקות וחלבון קודם, פחמימה בסוף. אחר כך 10 דקות הליכה':''].filter(Boolean).join(' · ')})});
+  ev.push({t,e:M.e,M,k:'meal',sl:m.slot,i,done:ME.log.some(x=>x.pk===d+'#'+i),h:esc(M.n),lab:SLOT[m.slot],kc:r(N.k),pr:r(N.p),s:[mealTime(day,m).post?'זו גם ארוחת ההתאוששות מהאימון':'',sg&&main?'ירקות וחלבון קודם, פחמימה בסוף. אחר כך 10 דקות הליכה':''].filter(Boolean).join(' · ')})});
  R.W.forEach(w=>{if(w.s!=null)ev.push({t:w.s,e:WORKOUTS[w.type][1],k:'work',done:ME.workouts.some(x=>x.date===d&&x.type===w.type),h:`${WORKOUTS[w.type][0]} · ${w.dur} דק׳`,lab:'אימון',s:''})});
  if(workDay(d)){const o=ENG.T2M(p.out),bk=ENG.T2M(p.back),bt=R.slots.find(x=>x.slot==='b').t;if(o!=null)ev.push({t:o,e:'🚗',k:'info',h:'יציאה לעבודה',s:bt>=o?'את ארוחת הבוקר לוקחים לדרך או לעבודה':''});if(bk!=null)ev.push({t:bk,e:'🏠',k:'info',h:'חזרה הביתה',s:'משהו קטן עכשיו מונע נשנוש לפני ארוחת הערב'})}
  if(day&&KW()){const ms=day.meals.filter(x=>x.slot!=='x'&&!x.auto).map(x=>({M:mealById(x.id),t:mealTime(day,x).t})).filter(o=>o.t!=null),lm=ms.filter(o=>isMeat(o.M)).sort((a,b)=>b.t-a.t)[0];
@@ -352,13 +357,13 @@ function nextCard(d,ev){const n=nowM(),act1=e=>(e.k==='meal'||e.k==='work')&&!e.
  if(!x)return `<div class="card next"><div class="eyebrow">היום הסתיים</div><div class="nt">לילה טוב 🌙</div><div class="small muted">מחר בבוקר מחכה כאן סדר יום חדש.</div></div>`;
  let act='';if(x.k==='meal')act=`<button class="btn pri full" style="margin-top:12px" onclick="toggleEat('${d}',${x.i})">✓ אכלתי</button><button class="swapx" onclick="altSheet('${d}',${x.i})">🔄 החלף ארוחה</button><button class="btn full sm" style="margin-top:8px" onclick="plateSheet()">📸 אכלתי משהו אחר</button>`;
  else if(x.k==='work')act=`<button class="btn pri full" style="margin-top:12px" onclick="workoutSheet()">✓ סיימתי, לרשום את האימון</button>`;
- return `<div class="card next"><div class="row"><span class="eyebrow grow">הדבר הבא${x.lab?' · '+x.lab:''}</span><span class="pill">${ENG.M2T(x.t)} · ${x.t<n-20?'מחכה לסימון':inTxt(x.t-n)}</span></div>
+ return `<div class="card next${phOf(x.M)?' hasph':''}"${x.sl?` data-s="${x.sl}"`:''}>${phOf(x.M)?`<div class="nph">${phImg(x.M,760,380)}</div>`:''}<div class="row"><span class="eyebrow grow">הדבר הבא${x.lab?' · '+x.lab:''}</span><span class="pill">${ENG.M2T(x.t)} · ${x.t<n-20?'מחכה לסימון':inTxt(x.t-n)}</span></div>
  <div class="row" style="margin-top:8px;align-items:flex-start"><span class="nem">${x.e}</span><div class="grow"><div class="nt">${x.h}</div>${x.kc?`<div class="small muted tnum">${x.kc} קל׳ · ${x.pr} ג׳ חלבון</div>`:''}${x.s?`<div class="small muted">${x.s}</div>`:''}</div></div>${act}
  ${late.length?`<div class="tiny" style="margin-top:10px">⏳ ${late.length===1?'ארוחה אחת מוקדמת יותר עוד לא סומנה':late.length+' ארוחות מוקדמות יותר עוד לא סומנו'}. אפשר לסמן למטה בסדר היום.</div>`:''}</div>`}
 function dayCard(d,day,ev){const R=dplan(d),sg=sugarIssue(),lv=levo(),p=P(),n=d===TODAY()?nowM():-1;ev=ev||dayEvents(d,day);let h=`<div class="card"><h2>סדר היום</h2><div class="tl">`,put=n<0;
  const nowEl=()=>`<div class="nowl"><span>עכשיו ${ENG.M2T(n)}</span></div>`;
  ev.forEach(e=>{if(!put&&e.t>n){h+=nowEl();put=true}
-  h+=`<div class="ev${n>=0&&e.t<=n&&!(e.k==='meal'&&!e.done)?' past':''}${e.done?' ok':''}"><time>${ENG.M2T(e.t)}</time><i>${e.e}</i><div class="grow"><b>${e.h}</b>${e.s?`<span>${e.s}</span>`:''}${e.k==='meal'&&!e.done?`<button class="swapx" onclick="altSheet('${d}',${e.i})">🔄 החלף ארוחה</button>`:''}</div>${e.k==='meal'?`<button class="done" aria-pressed="${!!e.done}" onclick="toggleEat('${d}',${e.i})" aria-label="אכלתי">✓</button>`:''}</div>`});
+  h+=`<div class="ev${n>=0&&e.t<=n&&!(e.k==='meal'&&!e.done)?' past':''}${e.done?' ok':''}"${e.sl?` data-s="${e.sl}"`:''}><time>${ENG.M2T(e.t)}</time><i>${e.M?phImg(e.M,96):''}${e.e}</i><div class="grow"><b>${e.h}</b>${e.s?`<span>${e.s}</span>`:''}${e.k==='meal'&&!e.done?`<button class="swapx" onclick="altSheet('${d}',${e.i})">🔄 החלף ארוחה</button>`:''}</div>${e.k==='meal'?`<button class="done" aria-pressed="${!!e.done}" onclick="toggleEat('${d}',${e.i})" aria-label="אכלתי">✓</button>`:''}</div>`});
  if(!put)h+=nowEl();h+='</div>';
  if((p.work||'desk')==='desk'||p.work==='mix')h+=`<div class="note small"><b>🪑 בעבודה: לקום כל חצי שעה ל-2-3 דקות הליכה</b>${sg?'הפסקות הליכה קצרות מורידות את הסוכר אחרי האוכל יותר מעמידה במקום.':'ישיבה רצופה מורידה את השריפה היומית.'}</div>`;
  if(R.W.some(w=>w.s==null))h+=`<p class="tiny">לאימון של היום אין שעה. אפשר להוסיף שעה באימונים הקבועים (מסך "אני"), ואז הארוחות יסתדרו סביבו.</p>`;
@@ -389,7 +394,7 @@ function waterCard(d){const n=wCups(d),g=waterGoal(d),cnt=Math.max(g,n+1),kd=(P(
  <div class="tiny" style="margin-top:8px">${hint}. גם תה וקפה בלי סוכר נחשבים.${kd?` ${MD} במחלת כליות כמות השתייה נקבעת מול הרופא.`:''}</div></div>`}
 function vToday(){const d=TODAY(),T=targets(d),E=eatenOn(d),day=ME.plan.days.find(x=>x.date===d),N=notes(),p=P(),trip=inTrip(d);
  const left=T.kcal-E.k,W=dayWorkouts(d),sm=ENG.smooth(ME.weights),pc=Math.min(100,Math.round(E.k/T.kcal*100));
- let h=`<section class="hero"><div class="grow"><div class="eyebrow">${hello()}, ${p.name?esc(p.name):'אורח/ת'}</div>
+ let h=`<section class="hero" data-s="${(m=>m<660?'b':m<960?'l':m<1140?'s':'d')(nowM())}"><div class="grow"><div class="eyebrow">${hello()}, ${p.name?esc(p.name):'אורח/ת'}</div>
  <div class="hnum tnum">${num(Math.abs(left))}</div><div class="hsub">${left>=0?'קלוריות נשארו היום':'קלוריות מעל היעד'}</div>
  <div class="tiny tnum" style="margin-top:6px">${num(E.k)} מתוך ${num(T.kcal)}${T.ex?` · כולל ${r(T.ex*.85)} על אימון`:''}</div></div>
  <div class="ring sm">${ring(E.k,T.kcal,'url(#g1)',120,12)}<svg width="0" height="0" style="position:absolute"><defs><linearGradient id="g1"><stop offset="0" stop-color="var(--acc)"/><stop offset="1" stop-color="var(--acc2)"/></linearGradient></defs></svg><div class="c"><div><div class="big tnum">${pc}%</div><div class="tiny">מהיעד</div></div></div></div></section>
@@ -419,9 +424,9 @@ function vToday(){const d=TODAY(),T=targets(d),E=eatenOn(d),day=ME.plan.days.fin
  $('view').innerHTML=h}
 const noteEl=n=>`<div class="note${n.md?' medn':''}"><b>${esc(n.h)}</b>${esc(n.t)}${n.md?'<div style="margin-top:6px">'+MD+'</div>':''}</div>`;
 function mealRow(day,m,i,check){const M=mealById(m.id);if(!M)return'';const N=ENG.nut(m.a),n={k:r(N.k),p:r(N.p)},key=day.date+'#'+i,done=ME.log.some(x=>x.pk===key),sg=sugarIssue();
- return `<div class="meal"><div class="em">${M.e}</div><div class="grow"><div class="slot">${(t=>t.t!=null?ENG.M2T(t.t)+' · ':'')(mealTime(day,m))}${SLOT[m.slot]}${kTag(M)}${mealTime(day,m).post?' · אחרי האימון':''}${m.left?' · ♻️ מהסיר של אתמול':BUY.has(M.id)?' · 🛍️ קונים בעבודה':PREP[M.id]?` · ⏱ ${PREP[M.id]} דק׳`:''}</div><div class="t">${esc(M.n)}</div>
+ return `<div class="meal${phOf(M)?' hasph':''}" data-s="${m.slot}">${phOf(M)?`<div class="mph">${phImg(M,720,300)}</div>`:''}<div class="em">${M.e}</div><div class="grow"><div class="slot">${(t=>t.t!=null?ENG.M2T(t.t)+' · ':'')(mealTime(day,m))}${SLOT[m.slot]}${kTag(M)}${mealTime(day,m).post?' · אחרי האימון':''}${m.left?' · ♻️ מהסיר של אתמול':BUY.has(M.id)?' · 🛍️ קונים בעבודה':PREP[M.id]?` · ⏱ ${PREP[M.id]} דק׳`:''}</div><div class="t">${esc(M.n)}</div>
  <div class="k">${n.k} קל׳ · ${n.p} ג׳ חלבון · ${r(N.c)} ג׳ פחמימה${sg?` · <span style="color:${N.gl<(ENG.MAIN.has(m.slot)?20:12)?'var(--ok)':'var(--warn)'}">עומס סוכר ${glTxt(N.gl,ENG.MAIN.has(m.slot))}</span>`:''}</div><div class="ing">${m.a.map(([k,g])=>`${amountTxt(k,g)} ${esc(FOODS[k].n.replace(/ \(.*\)/,''))}${cookedTxt(k,g)}`).join(' · ')}</div>
- ${BUY.has(M.id)?`<div class="tiny" style="margin-top:4px">${BUYTIP} הכמויות כאן הן הערכה.</div>`:''}${done||inTrip(day.date)?'':(A=>A.length?`<div class="alts"><span class="tiny">או ${A.length===1?'אפשרות נוספת':`עוד ${A.length} אפשרויות`} (כבר מחושבות ליעד של היום):</span>${A.map(o=>{const X=mealById(o.id);return `<button onclick="pickAlt('${day.date}',${i},'${o.id}')"><span>${X.e}</span><b>${esc(X.n)}</b><em class="tnum">${r(o.N.k)} קל׳ · ${r(o.N.p)} ג׳ חלבון</em></button>`}).join('')}<button class="more swapx" onclick="altSheet('${day.date}',${i})">🔄 החלף ארוחה: כל האפשרויות</button></div>`:'')(altsFor(day.date,i,3))}</div>
+ ${BUY.has(M.id)?`<div class="tiny" style="margin-top:4px">${BUYTIP} הכמויות כאן הן הערכה.</div>`:''}${done||inTrip(day.date)?'':(A=>A.length?`<div class="alts"><span class="tiny">או ${A.length===1?'אפשרות נוספת':`עוד ${A.length} אפשרויות`} (כבר מחושבות ליעד של היום):</span>${A.map(o=>{const X=mealById(o.id);return `<button onclick="pickAlt('${day.date}',${i},'${o.id}')">${phT(X,46)}<b>${esc(X.n)}</b><em class="tnum">${r(o.N.k)} קל׳ · ${r(o.N.p)} ג׳ חלבון</em></button>`}).join('')}<button class="more swapx" onclick="altSheet('${day.date}',${i})">🔄 החלף ארוחה: כל האפשרויות</button></div>`:'')(altsFor(day.date,i,3))}</div>
  ${check?`<button class="done" aria-pressed="${done}" onclick="toggleEat('${day.date}',${i})" aria-label="אכלתי">✓</button>`:''}</div>`}
 function toggleEat(d,i){const key=d+'#'+i,ex=ME.log.find(x=>x.pk===key);if(ex)ME.log=ME.log.filter(x=>x!==ex);else{const day=ME.plan.days.find(x=>x.date===d),m=day.meals[i],M=mealById(m.id),N=ENG.nut(m.a),n={k:r(N.k),p:r(N.p)};
  ME.log.push({id:'l'+Date.now(),pk:key,mid:M.id,date:d,at:Date.now(),name:M.n,k:n.k,p:n.p,src:'plan'})}save();render()}
@@ -495,7 +500,7 @@ function altsFor(d,i,n=3){const day=ME.plan.days.find(x=>x.date===d),m=day&&day.
  return ALTC[ck]=out}
 function pickAlt(d,i,id){const day=ME.plan.days.find(x=>x.date===d),m=day.meals[i];m.id=id;m.left=0;fitDay(day);save();closeSheet();render();toast('הוחלף. הכמויות של היום עודכנו כדי להישאר ביעד')}
 function altSheet(d,i){const day=ME.plan.days.find(x=>x.date===d),m=day.meals[i],M=mealById(m.id),A=altsFor(d,i,6),N=ENG.nut(m.a);
- const row=(x,a,Nn,now)=>`<div class="note"${now?' style="border-color:var(--acc2)"':''}><div class="row" style="align-items:flex-start"><span style="font-size:26px">${x.e}</span><div class="grow"><b>${esc(x.n)}</b><div class="small muted tnum">${r(Nn.k)} קל׳ · ${r(Nn.p)} ג׳ חלבון${PREP[x.id]?` · ⏱ ${PREP[x.id]} דק׳`:BUY.has(x.id)?' · 🛍️ קונים':''}</div>
+ const row=(x,a,Nn,now)=>`<div class="note"${now?' style="border-color:var(--acc2)"':''}><div class="row" style="align-items:flex-start">${phT(x,64)}<div class="grow"><b>${esc(x.n)}</b><div class="small muted tnum">${r(Nn.k)} קל׳ · ${r(Nn.p)} ג׳ חלבון${PREP[x.id]?` · ⏱ ${PREP[x.id]} דק׳`:BUY.has(x.id)?' · 🛍️ קונים':''}</div>
   <div class="tiny" style="margin-top:3px">${a.map(([k,g])=>`${amountTxt(k,g)} ${esc(FOODS[k].n.replace(/ \(.*\)/,''))}`).join(' · ')}</div></div></div>
   ${now?'<div class="tiny" style="margin-top:6px">✓ זה מה שבתפריט עכשיו</div>':`<button class="btn pri full sm" style="margin-top:8px" onclick="pickAlt('${d}',${i},'${x.id}')">לבחור את זה</button>`}</div>`;
  openSheet(`<h2>אפשרויות ל${SLOT[m.slot]}</h2><p class="muted small">כל האפשרויות כבר מחושבות בכמויות שמשאירות את היום ביעד הקלוריות והחלבון.${locked(d)?' בגלל שהחבילה כבר נקנתה, מוצגות רק מנות מהמוצרים שיש בבית.':''}</p>
@@ -937,7 +942,7 @@ const mealSel=(d,id,def,extra)=>{const day=ME.plan.days.find(x=>x.date===d);retu
 // התאמת מנה לתוך יום: מחזירה את הכמויות כך שהיום כולו נשאר ביעד
 function fitInto(d,i,id){const day=ME.plan.days.find(x=>x.date===d),c={date:d,meals:day.meals.map(y=>({id:y.id,slot:y.slot,auto:y.auto,left:y.left}))};c.meals[i].id=id;c.meals[i].left=0;fitDay(c);const f=c.meals.find(y=>y.id===id)||{a:mealById(id).i};return{a:f.a,N:ENG.nut(f.a)}}
 const ingTxt=a=>a.map(([k,g])=>`${amountTxt(k,g)} ${esc(FOODS[k].n.replace(/ \(.*\)/,''))}`).join(' · ');
-const optCard=(e,n,a,N,sub,btn)=>`<div class="note"><div class="row" style="align-items:flex-start"><span style="font-size:26px">${e}</span><div class="grow"><b>${esc(n)}</b><div class="small muted tnum">${r(N.k)} קל׳ · ${r(N.p)} ג׳ חלבון${sub?' · '+sub:''}</div>${a?`<div class="tiny" style="margin-top:3px">${ingTxt(a)}</div>`:''}</div></div>${btn}</div>`;
+const optCard=(e,n,a,N,sub,btn)=>`<div class="note"><div class="row" style="align-items:flex-start">${typeof e==='object'?phT(e,60):`<span style="font-size:26px">${e}</span>`}<div class="grow"><b>${esc(n)}</b><div class="small muted tnum">${r(N.k)} קל׳ · ${r(N.p)} ג׳ חלבון${sub?' · '+sub:''}</div>${a?`<div class="tiny" style="margin-top:3px">${ingTxt(a)}</div>`:''}</div></div>${btn}</div>`;
 
 // ===== 1. מה יש לי במקרר =====
 let FR=new Set();const BASIC=new Set(['oil','lemon']);
@@ -964,8 +969,8 @@ function fridgeGo(){const d=TODAY(),i=+$('frI').value,day=ME.plan.days.find(x=>x
  if(slot==='b'&&levo()){const e=pool.filter(x=>!x.i.some(([k])=>FOODS[k].t.some(t=>t==='dairy'||t==='soy')));if(e.length)pool=e}
  const R=pool.map(x=>{const miss=[...new Set(x.i.map(([k])=>k).filter(k=>!H.has(k)))];return{x,miss,mp:H.has(mainP(x))}}).filter(c=>c.mp&&c.miss.length<=2).sort((a,b)=>a.miss.length-b.miss.length||mealScore(b.x)-mealScore(a.x)).slice(0,4);
  const cb=fridgeCombo(slot,kf);MEALS.splice(0,MEALS.length,...MEALS.filter(x=>x.id!=='frtmp'));if(cb)MEALS.push(cb);
- let h='';if(cb){const F=fitInto(d,i,'frtmp');h+=optCard(cb.e,cb.n,F.a,F.N,'רק ממה שסימנת',`<button class="btn pri full sm" style="margin-top:8px" onclick="fridgePick(${i},'frtmp')">לבחור את זה</button>`)}
- R.forEach(c=>{const F=fitInto(d,i,c.x.id);h+=optCard(c.x.e,c.x.n,F.a,F.N,c.miss.length?'חסר: '+c.miss.map(k=>FOODS[k].n.replace(/ \(.*\)/,'')).join(', '):'יש הכל ✓',`<button class="btn pri full sm" style="margin-top:8px" onclick="fridgePick(${i},'${c.x.id}')">לבחור את זה</button>`)});
+ let h='';if(cb){const F=fitInto(d,i,'frtmp');h+=optCard(cb,cb.n,F.a,F.N,'רק ממה שסימנת',`<button class="btn pri full sm" style="margin-top:8px" onclick="fridgePick(${i},'frtmp')">לבחור את זה</button>`)}
+ R.forEach(c=>{const F=fitInto(d,i,c.x.id);h+=optCard(c.x,c.x.n,F.a,F.N,c.miss.length?'חסר: '+c.miss.map(k=>FOODS[k].n.replace(/ \(.*\)/,'')).join(', '):'יש הכל ✓',`<button class="btn pri full sm" style="margin-top:8px" onclick="fridgePick(${i},'${c.x.id}')">לבחור את זה</button>`)});
  o.innerHTML=h?`<h3>אפשר להכין</h3>${h}`:'<p class="muted">לא מצאתי ארוחה מהמוצרים האלה. כדאי לסמן גם מקור חלבון: ביצים, טונה, עוף, גבינה או יוגורט.</p>';o.scrollIntoView({behavior:'smooth'})}
 function fridgePick(i,id){const d=TODAY();if(id==='frtmp'){const t=mealById('frtmp'),nid='c'+Date.now(),m={...t,id:nid,i:t.i.map(x=>[...x])};(ME.custom=ME.custom||[]).push(m);MEALS.push(m);id=nid}
  pickAlt(d,i,id)}
@@ -983,11 +988,11 @@ function sweetSheet(){const d=TODAY(),day=ME.plan.days.find(x=>x.date===d),T=tar
  let h=`<h2>🍫 בא לי משהו מתוק</h2><p class="muted small">${sg?'מתוק עם מעט סוכר, ועדיף מיד אחרי ארוחה ולא לבד: ככה הסוכר בדם עולה פחות. ':''}לא צריך להתאפק עד שנשברים. אוכלים בהנאה, בלי רגשות אשמה: הכמות כבר מחושבת בתוך היעד.</p>`;
  if(!pool.length){openSheet(h+'<p class="muted">לא מצאתי מתוק שמתאים לך.</p>');return}
  if(sn){const i=sn[1];h+=`<p class="small"><b>מחליפים את ארוחת הביניים</b> (${esc(mealById(sn[0].id).n)}), והכמויות של שאר היום מתעדכנות כדי להישאר ביעד.</p>`;
-  pool.forEach(m=>{const F=fitInto(d,i,m.id);h+=optCard(m.e,m.n,F.a,F.N,PREP[m.id]?`⏱ ${PREP[m.id]} דק׳`:'',`<button class="btn pri full sm" style="margin-top:8px" onclick="pickAlt('${d}',${i},'${m.id}')">להחליף בזה</button>`)})}
+  pool.forEach(m=>{const F=fitInto(d,i,m.id);h+=optCard(m,m.n,F.a,F.N,PREP[m.id]?`⏱ ${PREP[m.id]} דק׳`:'',`<button class="btn pri full sm" style="margin-top:8px" onclick="pickAlt('${d}',${i},'${m.id}')">להחליף בזה</button>`)})}
  else{const E=eatenOn(d),plan=open.reduce((a,[m])=>a+ENG.nut(m.a).k,0),left=T.kcal-E.k-plan,K=Math.max(90,Math.min(200,left));
   h+=`<p class="small">${left>=90?`נשארו לך היום כ-${r10(left)} קלוריות פנויות, אז זה נכנס.`:'היום כמעט מלא, אז זו מנה קטנה. 10 דקות הליכה אחריה מאזנות.'}</p>`;
   pool.forEach(m=>{const b=ENG.nut(m.i),f=K/b.k,a=m.i.map(([k,g])=>[k,ENG.roundAmt(k,g*f)]),N=ENG.nut(a);
-   h+=optCard(m.e,m.n,a,N,'',`<button class="btn pri full sm" style="margin-top:8px" onclick="ME.log.push({id:'l'+Date.now(),date:TODAY(),at:Date.now(),name:'${esc(m.n)}',k:${r(N.k)},p:${r(N.p)},src:'sweet'});save();closeSheet();render();toast('נרשם. בתיאבון')">אכלתי את זה</button>`)})}
+   h+=optCard(m,m.n,a,N,'',`<button class="btn pri full sm" style="margin-top:8px" onclick="ME.log.push({id:'l'+Date.now(),date:TODAY(),at:Date.now(),name:'${esc(m.n)}',k:${r(N.k)},p:${r(N.p)},src:'sweet'});save();closeSheet();render();toast('נרשם. בתיאבון')">אכלתי את זה</button>`)})}
  openSheet(h)}
 
 // ===== 3. אוכל בחוץ =====

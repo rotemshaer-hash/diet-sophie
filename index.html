@@ -4,15 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>הדיאטה שלי</title>
-<meta name="theme-color" content="#07090c" media="(prefers-color-scheme: dark)">
-<meta name="theme-color" content="#f3f4ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16110c" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fff5e6" media="(prefers-color-scheme: light)">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@300..900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400..700&family=Assistant:wght@400..800&display=swap" rel="stylesheet">
 <style>
 :root{
  --bg:#07090c;--bg2:#10141a;--card:rgba(255,255,255,.045);--card2:rgba(255,255,255,.08);--line:rgba(255,255,255,.08);
@@ -238,6 +238,113 @@ dialog.sheet{border-radius:32px 32px 0 0}
 #rep td:nth-child(3),#rep td:nth-child(5){white-space:nowrap}#rep .flag{font-weight:700;color:#b00020}#rep .g{color:#555}#rep ul{margin:4px 0;padding-inline-start:18px}
 @media print{body>*:not(#rep){display:none!important}body{background:#fff;padding:0}body::before{display:none}#rep{position:static;padding:0;overflow:visible;background:#fff}#rep .bar2{display:none}#rep .paper{border-radius:0;padding:0;max-width:none;font-size:11.5px;line-height:1.4}#rep .paper h2{margin-top:10px}#rep table{font-size:11px}#rep td,#rep th{padding:3px 5px}@page{margin:14mm}}
 
+/* ===== עיצוב "אוכל חי ושמח": צבע לכל ארוחה, משטחים מלאים, בלי זכוכית ובלי ערפל ===== */
+:root{
+ --bg:#16110c;--bg2:#1f1812;--card:#231b14;--card2:#30261c;--line:rgba(255,238,214,.11);--edge:rgba(0,0,0,.45);--edge2:rgba(255,238,214,.13);
+ --tx:#fff3e2;--tx2:#cdbda8;--tx3:#93846f;
+ --acc:#ff9a3c;--acc2:#ff6240;--acct:#ffb089;--pro:#a99bff;--warn:#ffb655;--bad:#ff7a7a;--ok:#4ade80;--md:#c8a8ff;
+ --grad:linear-gradient(var(--tx),var(--tx));--ink:#16110c;
+ --sb:#ffc533;--sl:#ff8a3c;--ss:#2fcf8b;--sd:#8f80ff;--st:#ff74ae;--sw:#3bbcff;--hink:#1d1a16;
+ --fd:"Fredoka","Assistant",system-ui,sans-serif;--r:26px;--sh:0 4px 0 var(--edge)}
+@media (prefers-color-scheme:light){:root{
+ --bg:#fff5e6;--bg2:#fffdf8;--card:#ffffff;--card2:#f8ecd9;--line:rgba(29,26,22,.11);--edge:rgba(29,26,22,.10);--edge2:rgba(29,26,22,.14);
+ --tx:#1d1a16;--tx2:#5f574d;--tx3:#8c8377;--acc:#ff8a3c;--acc2:#ff5436;--acct:#c2410c;--pro:#6a55f0;--md:#7f4ddb;--warn:#b86e00;--ok:#12924f;--bad:#d1343a;
+ --ink:#fff5e6;--sh:0 4px 0 var(--edge)}}
+[data-s=b]{--sc:var(--sb)}[data-s=l]{--sc:var(--sl)}[data-s=s],[data-s=x]{--sc:var(--ss)}[data-s=d]{--sc:var(--sd)}[data-s=t]{--sc:var(--st)}[data-s=pre],[data-s=post]{--sc:var(--sw)}
+html,body{font-family:"Assistant",system-ui,sans-serif;font-size:16.5px}
+body::before{display:none}
+h1,h2,h3,.hnum,.tile b,.ins b,.bignum,.val,.ring .big,.next .nt,.btn,.swapx,.pill,.day b,.sec,.meal .t,.ev b,.chip[aria-pressed=true],nav.tabs button,.price,.score{font-family:var(--fd)}
+header.top h1{font-size:34px;font-weight:700;letter-spacing:-.01em}
+header.top .sub{font-size:14px;color:var(--tx2);font-weight:600}
+header.top .av{border-radius:50%;box-shadow:0 3px 0 var(--edge);font-family:var(--fd)}
+.card{background:var(--card);border:1.5px solid var(--edge2);box-shadow:var(--sh);backdrop-filter:none;-webkit-backdrop-filter:none;border-radius:var(--r)}
+.card h2{font-size:20px;font-weight:600;letter-spacing:0}
+.card h3{font-family:var(--fd);font-weight:600;color:var(--tx)}
+.sec{font-size:17px;font-weight:600;color:var(--tx);margin:24px 4px 10px;letter-spacing:0}
+.btn{background:var(--card2);border:1.5px solid var(--edge2);border-radius:16px;font-weight:600;letter-spacing:0;box-shadow:0 3px 0 var(--edge);transition:transform .12s,box-shadow .12s}
+.btn:active{transform:translateY(3px);box-shadow:0 0 0 var(--edge)}
+.btn.pri{background:var(--tx);color:var(--ink);border-color:transparent;box-shadow:0 4px 0 color-mix(in oklab,var(--tx) 55%,var(--bg))}
+.btn.pri:active{box-shadow:0 1px 0 color-mix(in oklab,var(--tx) 55%,var(--bg))}
+.swapx{background:linear-gradient(135deg,#ffb340,#ff6a1a)!important;box-shadow:0 4px 0 #b84a08!important;font-weight:600!important;transition:transform .12s,box-shadow .12s}
+.swapx:active{transform:translateY(3px);box-shadow:0 1px 0 #b84a08!important}
+.chip{background:var(--card2);border:1.5px solid var(--edge2);font-weight:600}
+.note{background:var(--card2);border:1.5px solid var(--edge2);border-radius:18px}
+input.in,select.in,textarea.in{background:var(--bg2);border:1.5px solid var(--edge2);border-radius:16px}
+.seg{background:var(--card2);border:1.5px solid var(--edge2)}
+.bar{background:var(--card2);height:12px}.bar i{background:linear-gradient(90deg,var(--sb),var(--sl))}.bar.p i{background:linear-gradient(90deg,var(--sd),var(--st))}
+.eyebrow{font-size:13.5px;font-weight:700;letter-spacing:0;color:var(--tx2)}
+.pill{background:color-mix(in oklab,var(--sc,var(--acc)) 26%,var(--card));color:var(--tx);font-weight:600;font-size:13px}
+/* גיבור: בלוק צבע מלא לפי שעת היום */
+.hero{background:var(--sc,var(--sb));color:var(--hink);border:0;border-radius:32px;padding:24px 22px;box-shadow:0 6px 0 color-mix(in oklab,var(--sc,var(--sb)) 68%,#000)}
+.hero::before{content:"";position:absolute;inset-inline-end:-46px;top:-52px;width:190px;height:190px;border-radius:50%;background:rgba(255,255,255,.26);pointer-events:none}
+.hero::after{content:"";position:absolute;inset-inline-start:-30px;bottom:-60px;width:140px;height:140px;border-radius:50%;background:rgba(255,255,255,.16);pointer-events:none}
+.hero>*{position:relative;z-index:1}
+.hero .eyebrow{color:rgba(29,26,22,.78);font-size:15px}
+.hnum{font-size:76px;font-weight:700;letter-spacing:-.03em;background:none;-webkit-background-clip:border-box;background-clip:border-box;color:var(--hink)}
+.hsub{color:rgba(29,26,22,.82);font-weight:700;font-size:16px}.hero .tiny{color:rgba(29,26,22,.66);font-weight:600}
+.hero .ring circle:first-child{stroke:rgba(29,26,22,.14)}.hero .ring circle:last-child{stroke:var(--hink);filter:none}
+.hero .ring .big{color:var(--hink)}.hero .ring .tiny{color:rgba(29,26,22,.7)}
+/* אריחים */
+.tile{background:var(--card);border:1.5px solid var(--edge2);box-shadow:var(--sh);backdrop-filter:none;-webkit-backdrop-filter:none;border-radius:22px}
+.tile span{font-size:13px;font-weight:700}.tile b{font-size:25px;font-weight:600;letter-spacing:-.01em}
+.tile[onclick]:active{transform:translateY(3px);box-shadow:0 1px 0 var(--edge)}
+/* הדבר הבא */
+.next{background:color-mix(in oklab,var(--sc,var(--acc)) 13%,var(--card));border:2px solid var(--sc,var(--acc));box-shadow:0 5px 0 color-mix(in oklab,var(--sc,var(--acc)) 60%,var(--bg))}
+.next .nt{font-size:22px;font-weight:600;letter-spacing:0}
+.next .nem,.meal .em,.ev[data-s] i{background:var(--sc,var(--card2));border-color:transparent;filter:none}
+.next .nem,.meal .em{box-shadow:0 3px 0 color-mix(in oklab,var(--sc,var(--tx3)) 62%,#000);font-size:28px}
+/* ארוחה: כרטיס בצבע של הארוחה */
+.meal{margin:12px 0;padding:14px;border-top:0;border-radius:22px;background:color-mix(in oklab,var(--sc,var(--tx3)) 13%,var(--card));border:1.5px solid color-mix(in oklab,var(--sc,var(--tx3)) 45%,transparent)}
+.meal .em{width:52px;height:52px;border-radius:18px}
+.meal .t{font-size:18px;font-weight:600;line-height:1.3;margin-top:2px}.meal .k{font-size:14px;font-weight:600;color:var(--tx2)}.meal .ing{font-size:14px;color:var(--tx2)}
+.slot{font-size:13px;font-weight:800;color:color-mix(in oklab,var(--sc,var(--acc)) 50%,var(--tx));letter-spacing:0}
+.alts button{background:var(--card);border:1.5px solid var(--edge2);border-radius:16px;padding:9px 12px}
+.alts button b{font-size:14.5px}.alts button em{font-size:12.5px;color:var(--tx2)}
+.meal .done,.ev .done{border:2px solid var(--edge2);background:var(--card)}
+.meal .done[aria-pressed=true],.ev .done[aria-pressed=true]{background:var(--ok);border-color:transparent;color:#fff}
+/* ציר הזמן */
+.ev time{font-family:var(--fd);font-size:14px;font-weight:600;color:var(--tx)}
+.ev i{width:38px;height:38px;border-radius:14px;background:var(--card2);border:1.5px solid var(--edge2);font-size:19px}
+.ev[data-s] i{box-shadow:0 3px 0 color-mix(in oklab,var(--sc) 62%,#000)}
+.ev::before{inset-inline-start:70px;width:2.5px;background:var(--edge2)}
+.ev b{font-size:16.5px;font-weight:600}.ev span{font-size:13.5px;color:var(--tx2)}
+.ev.ok i{background:var(--ok);box-shadow:none}.ev.past{opacity:.55}
+.nowl::before{margin-inline-start:65px;background:var(--acc2)}.nowl span{color:var(--acct);font-family:var(--fd);font-size:13px}
+/* תובנות */
+.ins{background:color-mix(in oklab,var(--c) 20%,var(--card));border:1.5px solid color-mix(in oklab,var(--c) 45%,transparent);box-shadow:0 4px 0 color-mix(in oklab,var(--c) 40%,var(--bg))}
+.ins b{font-weight:600;letter-spacing:-.01em;font-size:28px;color:var(--tx)!important}.ins em{font-weight:700}.ins span{color:var(--tx2)}
+/* ימים, ניווט, כפתור מצלמה */
+.day{background:var(--card);border:1.5px solid var(--edge2);box-shadow:0 3px 0 var(--edge)}
+.day[aria-pressed=true]{background:var(--tx);box-shadow:0 3px 0 color-mix(in oklab,var(--tx) 55%,var(--bg))}
+nav.tabs{background:var(--card);backdrop-filter:none;-webkit-backdrop-filter:none;border:1.5px solid var(--edge2);box-shadow:0 5px 0 var(--edge),0 22px 40px -22px rgba(0,0,0,.45);border-radius:28px}
+nav.tabs button{font-size:12.5px;font-weight:600;color:var(--tx2);border-radius:21px}
+nav.tabs button[aria-current=page]{background:var(--tx);color:var(--ink);box-shadow:none}
+.fab{background:var(--acc2);color:#fff;border-radius:50%;width:60px;height:60px;box-shadow:0 5px 0 color-mix(in oklab,var(--acc2) 60%,#000)}
+.fab:active{transform:translateY(4px);box-shadow:0 1px 0 color-mix(in oklab,var(--acc2) 60%,#000)}
+dialog.sheet{background:var(--bg);border-radius:32px 32px 0 0}.sheet h2{font-size:24px;font-weight:600}
+.sheet .grab{background:var(--edge2);width:52px}
+.bignum{background:none;-webkit-background-clip:border-box;background-clip:border-box;color:var(--tx);font-weight:700;letter-spacing:-.02em}
+.toast{font-family:var(--fd);border-radius:18px}
+.glasses button{width:30px;height:38px;border-width:2px}
+.empty .e{font-size:64px}.empty h2{font-size:26px}
+.md{font-weight:700}.disc{font-size:13px}
+.score{font-weight:600}.prod{padding:13px 0}
+.wgrid button{background:var(--card);border:1.5px solid var(--edge2);box-shadow:0 3px 0 var(--edge)}
+.small{font-size:14.5px}.tiny{font-size:13px}.muted{color:var(--tx2)}
+@media (max-width:370px){.hnum{font-size:58px}.meal{padding:12px}.meal .em{width:44px;height:44px;font-size:23px}.ev::before{inset-inline-start:64px}.nowl::before{margin-inline-start:59px}.ev i{width:34px;height:34px}}
+
+/* ===== תמונות אוכל ===== */
+.pt{position:relative;display:inline-grid;place-items:center;border-radius:28%;overflow:hidden;flex:none;background:var(--card2);line-height:1}
+.pt img,.ev i img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.meal{flex-wrap:wrap}.mph{flex:0 0 100%;height:150px;border-radius:16px;overflow:hidden;margin-bottom:2px;background:color-mix(in oklab,var(--sc,var(--tx3)) 30%,var(--card))}
+.mph img,.nph img{width:100%;height:100%;object-fit:cover;display:block}
+.meal.hasph>.em{display:none}
+.nph{height:180px;margin:-20px -20px 16px;border-radius:24px 24px 0 0;overflow:hidden;background:color-mix(in oklab,var(--sc,var(--acc)) 30%,var(--card))}
+.next.hasph .nem{display:none}.next{overflow:hidden}
+.ev i{overflow:hidden;width:46px;height:46px;border-radius:16px}.ev::before{inset-inline-start:74px}.nowl::before{margin-inline-start:69px}
+.alts button{grid-template-columns:auto 1fr;gap:0 10px}.alts button .pt{grid-row:span 2}
+@media (max-width:370px){.mph{height:124px}.nph{height:150px;margin:-15px -15px 14px}.ev i{width:40px;height:40px}.ev::before{inset-inline-start:68px}.nowl::before{margin-inline-start:63px}}
+
 </style>
 </head>
 <body>
@@ -247,7 +354,7 @@ dialog.sheet{border-radius:32px 32px 0 0}
   <button class="av" id="hAv" aria-label="פרופיל">ר</button>
  </header>
  <main id="view"></main>
- <p class="disc">האפליקציה נותנת הערכות ומידע כללי ולא מחליפה ייעוץ רפואי. כל מה שמסומן <span class="md">⚕️ לבדוק מול רופא / דיאטנית</span> צריך אישור של איש מקצוע לפני שמשנים משהו.<br>הנתונים נשמרים רק בטלפון הזה.</p>
+ <p class="disc">האפליקציה נותנת הערכות ומידע כללי ולא מחליפה ייעוץ רפואי. כל מה שמסומן <span class="md">⚕️ לבדוק מול רופא / דיאטנית</span> צריך אישור של איש מקצוע לפני שמשנים משהו.<br>הנתונים נשמרים רק בטלפון הזה. תמונות האוכל להמחשה, מ-Unsplash.</p>
 </div>
 <button class="fab" id="fab" aria-label="צלם צלחת"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5A2.5 2.5 0 0 1 6.500 6H8l1.500-2h5L16 6h1.500A2.500 2.500 0 0 1 20 8.500v8a2.500 2.500 0 0 1-2.500 2.500h-11A2.500 2.500 0 0 1 4 16.500z"/><circle cx="12" cy="12.500" r="3.500"/></svg></button>
 <nav class="tabs" id="tabs">
