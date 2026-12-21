@@ -385,6 +385,12 @@ dialog.sheet{background:var(--bg);border-radius:32px 32px 0 0}.sheet h2{font-siz
 .welmd{margin-top:10px;font-size:12.5px;color:rgba(255,255,255,.75);text-align:center}
 .welall{margin-top:10px;padding:12px 14px;border-radius:16px;font-weight:800;font-size:15px;line-height:1.4;background:color-mix(in oklab,#ff8a1f 16%,var(--card));color:var(--tx)}
 nav.tabs button.need{position:relative}nav.tabs button.need::after{content:'';position:absolute;top:4px;inset-inline-end:calc(50% - 18px);width:11px;height:11px;border-radius:50%;background:#ff8a1f;box-shadow:0 0 0 2px var(--card)}
+
+.goals{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.goals button{display:grid;gap:4px;text-align:start;align-content:start;padding:12px;border-radius:18px;background:var(--card2);border:2px solid var(--line);color:var(--tx);font:inherit}
+.goals b{font-size:16px}.goals small{font-size:12.5px;line-height:1.35;color:var(--tx2)}
+.goals button[aria-pressed=true]{background:#1d1a16;border-color:#1d1a16;color:#fff}.goals button[aria-pressed=true] small{color:rgba(255,255,255,.8)}
+@media (prefers-color-scheme:dark){.goals button[aria-pressed=true]{background:#ff8a1f;border-color:#ff8a1f;color:#1d1a16}.goals button[aria-pressed=true] small{color:rgba(29,26,22,.8)}}
 </style>
 </head>
 <body>
