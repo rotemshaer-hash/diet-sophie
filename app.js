@@ -1,4 +1,4 @@
-const VER='21.12-7';
+const VER='21.12-8';
 'use strict';
 // ===== עזרים =====
 const $=id=>document.getElementById(id);
@@ -316,7 +316,7 @@ function render(){DPC={};syncCustom();const p=P();$('hAv').textContent=(p.name||
  $('fab').classList.toggle('hide',TAB==='profile');
  if(!bmr(p)&&TAB!=='profile'){$('view').innerHTML=welcome();return}
  buildWeek();treatSync();kosherFix();({today:vToday,menu:vMenu,shop:vShop,metrics:vMetrics,profile:vProfile})[TAB]()}
-function welcome(){return `<div class="card"><div class="empty"><div class="e">🥗</div><h2 style="justify-content:center">ברוכים הבאים</h2>
+function welcome(){return `<div class="card"><div class="empty"><div class="e">🥗</div><h2 style="justify-content:center">שלום אורח/ת 👋</h2>
  <p>כדי לחשב יעד קלוריות וחלבון ולבנות תפריט, צריך כמה פרטים: גיל, גובה, משקל ומטרה.</p>
  <button class="btn pri full" onclick="go('profile')">למלא פרופיל</button></div></div>`}
 
@@ -389,7 +389,7 @@ function waterCard(d){const n=wCups(d),g=waterGoal(d),cnt=Math.max(g,n+1),kd=(P(
  <div class="tiny" style="margin-top:8px">${hint}. גם תה וקפה בלי סוכר נחשבים.${kd?` ${MD} במחלת כליות כמות השתייה נקבעת מול הרופא.`:''}</div></div>`}
 function vToday(){const d=TODAY(),T=targets(d),E=eatenOn(d),day=ME.plan.days.find(x=>x.date===d),N=notes(),p=P(),trip=inTrip(d);
  const left=T.kcal-E.k,W=dayWorkouts(d),sm=ENG.smooth(ME.weights),pc=Math.min(100,Math.round(E.k/T.kcal*100));
- let h=`<section class="hero"><div class="grow"><div class="eyebrow">${hello()}${p.name?', '+esc(p.name):''}</div>
+ let h=`<section class="hero"><div class="grow"><div class="eyebrow">${hello()}, ${p.name?esc(p.name):'אורח/ת'}</div>
  <div class="hnum tnum">${num(Math.abs(left))}</div><div class="hsub">${left>=0?'קלוריות נשארו היום':'קלוריות מעל היעד'}</div>
  <div class="tiny tnum" style="margin-top:6px">${num(E.k)} מתוך ${num(T.kcal)}${T.ex?` · כולל ${r(T.ex*.85)} על אימון`:''}</div></div>
  <div class="ring sm">${ring(E.k,T.kcal,'url(#g1)',120,12)}<svg width="0" height="0" style="position:absolute"><defs><linearGradient id="g1"><stop offset="0" stop-color="var(--acc)"/><stop offset="1" stop-color="var(--acc2)"/></linearGradient></defs></svg><div class="c"><div><div class="big tnum">${pc}%</div><div class="tiny">מהיעד</div></div></div></div></section>
