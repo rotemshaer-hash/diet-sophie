@@ -103,9 +103,10 @@ function measured(tr,days){if(!tr||tr.span<14)return null;const full=days.filter
  const intake=full.reduce((a,d)=>a+d.kcal,0)/full.length;return{tdee:intake-tr.perWeek/7*7700,intake,cover:full.length/days.length,conf:cl(tr.span/35,0,1)*.6}}
 
 // יום שלם: אם חסר חלבון מוסיפים מנת חלבון קטנה, ואם חסרות קלוריות מוסיפים ארוחת ביניים. ok(id) אומר אם הארוחה מותרת לאדם.
-function fit(ms,K,Pr,sugar,ok=()=>true,pickSnack,SHo){ms=ms.filter(m=>m.slot!=='x'&&!m.auto);let R=solve(ms,K,Pr,sugar,SHo);
- if(R.tot.p<Pr-6){const c=['ppud','yogfruit','cottuna','edam','eggs2'].filter(id=>MEALS.some(m=>m.id===id)&&ok(id)&&!ms.some(m=>m.id===id))
-   .sort((a,b)=>{const x=nut(MEALS.find(m=>m.id===a).i),y=nut(MEALS.find(m=>m.id===b).i);return y.p/y.k-x.p/x.k})[0];
+// pickX(רשימה): בוחר תוספת חלבון מתוך המועמדות (כדי לגוון בין הימים). בלי pickX: הכי הרבה חלבון לקלוריה
+function fit(ms,K,Pr,sugar,ok=()=>true,pickSnack,SHo,pickX){ms=ms.filter(m=>m.slot!=='x'&&!m.auto);let R=solve(ms,K,Pr,sugar,SHo);
+ if(R.tot.p<Pr-6){const L=(typeof PROTX!=='undefined'?PROTX:['ppud','yogfruit','cottuna','edam','eggs2']).filter(id=>MEALS.some(m=>m.id===id)&&ok(id)&&!ms.some(m=>m.id===id))
+   .sort((a,b)=>{const x=nut(MEALS.find(m=>m.id===a).i),y=nut(MEALS.find(m=>m.id===b).i);return y.p/y.k-x.p/x.k}),c=pickX?pickX(L):L[0];
   if(c){ms=[...ms,{id:c,slot:'x'}];R=solve(ms,K,Pr,sugar,SHo)}}
  for(let n=0;n<3&&K-R.tot.k>Math.max(25,K*.015)&&pickSnack;n++){const id=pickSnack(ms);if(!id)break;ms=[...ms,{id,slot:'s',auto:1}];R=solve(ms,K,Pr,sugar,SHo)}
  return{ms,...R}}
