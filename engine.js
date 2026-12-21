@@ -120,7 +120,7 @@ function dayPlan(o){const wk=o.wake??390;let bd=o.bed??1350;if(bd<=wk)bd+=1440;
  const W=(o.W||[]).slice().sort((x,y)=>(x.s??9e9)-(y.s??9e9));
  // אימון בוקר לפני האוכל: ארוחת הבוקר זזה לאחרי האימון והיא ארוחת ההתאוששות
  for(const w of W)if(w.s!=null&&w.s<b+90){b=Math.max(b,w.s+w.dur+20);postB=1;w.ok=1}
- b=q15(b);let l=q15(Math.max((b+d)/2,b+240));if(d<l+240)d=Math.min(l+240,q15(bd-150));
+ if(o.din!=null)d=q15(Math.min(o.din,bd-60));b=q15(b);let l=q15(Math.max((b+d)/2,b+240));if(d<l+240)d=Math.min(l+240,q15(bd-150));
  for(const w of W){if(w.ok)continue;const needPre=!(o.sugar&&w.net<250);
   if(w.s==null){extra.push({slot:'post',t:null});if(needPre)extra.push({slot:'pre',t:null});continue}
   const e=w.s+w.dur;

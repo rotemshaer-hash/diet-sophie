@@ -107,6 +107,16 @@ gouda:{n:'גבינה צהובה 9%',v:[215,30,1,9,0,1,700,5.5],q:'גבינה צ�
  croissant:{n:'קרואסון חמאה',v:[406,8,45,21,2.5,11,400,12],q:'קרואסון חמאה',u:60,uName:'יח׳',t:['gluten','dairy']},
  choccookie:{n:'עוגיית שוקולד צ׳יפס',v:[480,5,65,22,2,35,300,11],q:'עוגיות שוקולד צ׳יפס',u:15,uName:'יח׳',t:['gluten','dairy','egg']},
  biscuit:{n:'ביסקוויט פתי בר',v:[440,7,75,12,2,22,350,5],q:'ביסקוויט פתי בר',u:6,uName:'יח׳',t:['gluten']},
+ challah:{n:'חלה',v:[290,8.5,50,6,2,7,450,1.2],q:'חלה',u:40,uName:'פרוסה',t:['gluten','egg']},
+ kugel:{n:'קוגל תפוחי אדמה',v:[210,4,22,12,2,1.5,350,1.8],q:'קוגל תפוחי אדמה',t:['egg']},
+ chamin:{n:'חמין (בשר, שעועית ותפוחי אדמה)',v:[160,9,15,7,3,1.5,350,2.5],q:'חמין',t:['meat']},
+ gefilte:{n:'ג׳פילטע פיש',v:[130,10,10,5,0,6,500,1],q:'ג׳פילטע פיש',t:['fish','egg']},
+ chraime:{n:'חריימה (דג ברוטב עגבניות חריף)',v:[140,17,4,6,1,2,400,1],q:'פילה דג לחריימה',t:['fish']},
+ roastchick:{n:'עוף צלוי (שוק, בלי עור)',v:[190,27,0,9,0,0,90,2.5],q:'עוף שלם / כרעיים',t:['meat']},
+ matbucha:{n:'מטבוחה',v:[90,1.5,8,6,2,5,400,.8],q:'מטבוחה',t:['vegan']},
+ eggsal:{n:'סלט חצילים קלויים',v:[90,1.5,7,6,3,3.5,300,.8],q:'סלט חצילים',t:['vegan']},
+ shabcake:{n:'עוגה בחושה (פרווה)',v:[390,5,52,18,1.5,30,250,4],q:'עוגה בחושה',u:40,uName:'פרוסה',t:['gluten','egg']},
+ yeastp:{n:'עוגת שמרים (פרווה)',v:[380,6,52,16,2,22,250,5],q:'עוגת שמרים פרווה',u:40,uName:'פרוסה',t:['gluten','egg']},
  yeastcake:{n:'עוגת שמרים שוקולד',v:[400,6,50,19,2,25,250,8],q:'עוגת שמרים שוקולד',u:50,uName:'פרוסה',t:['gluten','dairy','egg']},
  cheesecake:{n:'עוגת גבינה אפויה',v:[300,7,25,19,.5,20,250,10],q:'עוגת גבינה',u:80,uName:'פרוסה',t:['gluten','dairy','egg']},
  brownie:{n:'בראוני',v:[430,5,55,21,2.5,35,200,7],q:'בראוניז',u:40,uName:'ריבוע',t:['gluten','dairy','egg']},
@@ -132,7 +142,7 @@ gouda:{n:'גבינה צהובה 9%',v:[215,30,1,9,0,1,700,5.5],q:'גבינה צ�
 };
 
 // אינדקס גליקמי (GI): כמה מהר הפחמימה במזון מעלה סוכר, 0-100. מקור: הטבלאות הבינלאומיות (Atkinson 2008, אוניברסיטת סידני). ברירת מחדל למה שלא מופיע: 35.
-const GI={lbread:60,fcereal:70,pbar:30,corncake:80,speltcake:65,yog0:35,wbread:75,rpita:68,rpasta:50,wrice:72,brice:55,rtort:60,oats:55,rice:58,quinoa:53,bulgur:48,buckwheat:50,pasta:45,bread:70,pita:62,tortilla:50,ricecake:82,sweetp:61,potato:78,lentil:30,chickpea:35,
+const GI={challah:70,kugel:75,chamin:40,gefilte:50,shabcake:60,yeastp:65,matbucha:40,eggsal:20,lbread:60,fcereal:70,pbar:30,corncake:80,speltcake:65,yog0:35,wbread:75,rpita:68,rpasta:50,wrice:72,brice:55,rtort:60,oats:55,rice:58,quinoa:53,bulgur:48,buckwheat:50,pasta:45,bread:70,pita:62,tortilla:50,ricecake:82,sweetp:61,potato:78,lentil:30,chickpea:35,
  banana:51,apple:36,orange:43,clementine:45,kiwi:50,grapefruit:25,berries:40,dates:50,honey:60,milk:32,pyog:30,greek:30,ppud:35,cottage:30,white:30,carrot:39,
  edamame:18,tofu:15,almond:15,walnut:15,pbutter:14,avocado:10,whey:30,
  schnitzel:55,gfbread:72,gfwrap:60,gfpasta:55,gfoats:55,gfschn:55,couscous:65,ptitim:65,cracker:60,corn:52,peas:48,pear:38,grapes:53,watermelon:72,hummus:10,croissant:67,choccookie:60,biscuit:70,yeastcake:65,cheesecake:50,brownie:55,icecream:55,rugelach:65,cerbar:60,milkchoc:45,halva:30,waffle:65,falafel:40,labane:30,eggplant:15,cauli:15,mozz:30,darkchoc:25,
@@ -267,6 +277,23 @@ const MEALS=[
  {id:'post9',n:'סלט גרגירי חומוס קטן עם ירקות',e:'🥗',s:['post','s'],i:[['chickpea',120],['tomato',100],['cucumber',100],['tahini',10],['lemon',10]]},
  {id:'buyfal',n:'צלחת פלאפל עם סלטים וטחינה, בלי פיתה',e:'🧆',s:['l'],i:[['falafel',120],['tomato',120],['cucumber',120],['cabbage',80],['tahini',15]]},
  // ===== פינוקים אמיתיים: מנה שנכנסת ליעד. s:['t'] = פינוק מתוכנן (קינוח אחרי ארוחת הצהריים) =====
+ {id:'shd1',n:'ארוחת שישי: חלה, עוף צלוי, אורז, מטבוחה וחצילים',e:'🕯️',s:['d'],i:[['challah',40],['roastchick',150],['rice',40],['matbucha',40],['eggsal',50],['cucumber',100]]},
+ {id:'shd2',n:'ארוחת שישי: חלה, חריימה, קוגל וירקות',e:'🕯️',s:['d'],i:[['challah',40],['chraime',180],['kugel',90],['tomato',100],['cucumber',100]]},
+ {id:'shd3',n:'ארוחת שישי: חלה, שניצל אפוי, תפוחי אדמה בתנור וכרוב',e:'🕯️',s:['d'],i:[['challah',40],['schnitzel',140],['potato',150],['oil',5],['matbucha',40],['cabbage',80]]},
+ {id:'shd4',n:'ארוחת שישי: חלה, ג׳פילטע, עוף צלוי וירקות מבושלים',e:'🕯️',s:['d'],i:[['challah',40],['gefilte',70],['roastchick',120],['carrot',100],['zucchini',100]]},
+ {id:'shd5',n:'ארוחת שישי צמחונית: חלה, אורז עם גרגירי חומוס, מטבוחה, חצילים וטחינה',e:'🕯️',s:['d'],i:[['challah',40],['chickpea',100],['rice',35],['tahini',12],['matbucha',40],['eggsal',50]]},
+ {id:'shb1',n:'בוקר של שבת: חלה, ביצים קשות, מטבוחה, חצילים וגבינה לבנה',e:'☀️',s:['b'],i:[['challah',40],['egg',116],['matbucha',40],['eggsal',40],['white',60]]},
+ {id:'shb2',n:'בוקר של שבת: שקשוקה עם חלה',e:'☀️',s:['b'],i:[['egg',116],['crushed',150],['pepper',60],['onion',40],['oil',5],['challah',40]]},
+ {id:'shb3',n:'בוקר של שבת: חלה, חביתה וגבינה צהובה, ובצד עגבנייה או מלפפון',e:'☀️',s:['b'],i:[['challah',40],['egg',116],['gouda',30],['tomato',150],['oil',5]]},
+ {id:'shb4',n:'בוקר של שבת: חלה, ביצים קשות, מטבוחה, חצילים וטחינה',e:'☀️',s:['b'],i:[['challah',40],['egg',116],['matbucha',40],['eggsal',50],['tahini',10]]},
+ {id:'shb5',n:'בוקר של שבת: חלה וחביתת ירק, ובצד מטבוחה ומלפפון',e:'☀️',s:['b'],i:[['challah',40],['egg',116],['zucchini',60],['onion',30],['oil',5],['matbucha',40],['cucumber',100]]},
+ {id:'shl1',n:'חמין של שבת עם ביצה חומה, ובצד ירקות',e:'🍲',s:['l'],i:[['chamin',300],['egg',58],['cucumber',100],['tomato',100]]},
+ {id:'shl2',n:'צהריים של שבת: עוף צלוי מהערב, קוגל וירקות',e:'🍗',s:['l'],i:[['roastchick',130],['kugel',90],['cucumber',100],['tomato',100]]},
+ {id:'shl3',n:'צהריים של שבת: חריימה מהערב עם אורז, ובצד ירקות',e:'🐟',s:['l'],i:[['chraime',170],['rice',45],['cucumber',100],['tomato',100]]},
+ {id:'shl4',n:'צהריים של שבת: עוף צלוי, אורז וסלט חצילים',e:'🍗',s:['l'],i:[['roastchick',130],['rice',45],['eggsal',60],['cucumber',100]]},
+ {id:'tshab1',n:'פרוסת עוגה בחושה (פרווה) עם תה',e:'🍰',s:['t'],i:[['shabcake',40]]},
+ {id:'tshab2',n:'פרוסת עוגת שמרים (פרווה) עם קפה שחור',e:'🍰',s:['t'],i:[['yeastp',40]]},
+ {id:'tshab3',n:'פרוסה דקה של עוגה בחושה (פרווה) עם פירות יער',e:'🍓',s:['t'],i:[['shabcake',30],['berries',80]]},
  {id:'tcrois',n:'קרואסון חמאה וקפה הפוך',e:'🥐',s:['t'],i:[['croissant',60],['milk',150]]},
  {id:'tcook',n:'עוגיות שוקולד צ׳יפס עם כוס חלב',e:'🍪',s:['t'],i:[['choccookie',30],['milk',200]]},
  {id:'tbisc',n:'ביסקוויטים פתי בר עם תה',e:'🫖',s:['t'],i:[['biscuit',30]]},
@@ -391,7 +418,8 @@ const BUY=new Set(['buyfal','buyhumv','buyhum','buyfeta','buyshak','buyquin','bu
 const BUYTIP='איך לבחור: חלבון בגודל כף יד (עוף, טונה או ביצים), הרבה ירקות, רוטב בצד (כף שמן זית או טחינה), ופחמימה אחת קטנה. בלי קרוטונים, בלי רוטב מתוק, ובלי שתייה ממותקת.';
 
 // מתוק עם מעט סוכר: לשימוש בכפתור "בא לי משהו מתוק"
-const TREAT=new Set(['tcrois','tcook','tbisc','tcake','tchees','tbrown','tice','trug','tbar','tmilkc','thalva','twaff','tdark']);
+const SHABD=new Set(['shd1','shd2','shd3','shd4','shd5']),SHABB=new Set(['shb1','shb2','shb3','shb4','shb5']),SHABL=new Set(['shl1','shl2','shl3','shl4']),SHABT=new Set(['tshab1','tshab2','tshab3']);
+const TREAT=new Set(['tshab1','tshab2','tshab3','tcrois','tcook','tbisc','tcake','tchees','tbrown','tice','trug','tbar','tmilkc','thalva','twaff','tdark']);
 const SWEET=new Set(['choco','chocyog','bakedap','frozban','dateal','grkbowl','grkapple','yogbowl','yogfruit','ppud','pearnuts','post3','yogapple','apple']);
 // אוכל בחוץ: מה הכי כדאי להזמין. הקלוריות והחלבון הם הערכה למנה רגילה בישראל
 const EATOUT=[
@@ -406,7 +434,7 @@ const EATOUT=[
  {n:'אירוע / חתונה',v:[['מנה צמחונית או טבעונית מוזמנת מראש, עם ירקות',550,20,''],['ראשונות: סלטים וחומוס',250,8,'']],gf:[['מנה עיקרית בשר או דג עם ירקות, בלי לחם',650,45],['ראשונות: סלטים פשוטים',200,4]],gt:'להימנע ממצופים, מרטבים סמיכים ומבצקים. אפשר לבקש מראש מנה ללא גלוטן.',e:'🥂',ok:[['מנה עיקרית בשר או דג עם ירקות, בלי לחם',650,45],['ראשונות: סלטים ומעט חומוס',250,6]],no:['להגיע רעבים','קבלת פנים מטוגנת','קינוח מלא'],tip:'אוכלים משהו עם חלבון לפני שיוצאים. מים בין כל משקה.'}
 ];
 // ===== גרסאות בלי גלוטן: אותה מנה עם לחם, פסטה ושיבולת ללא גלוטן. נכנסות לתפריט רק כשמסמנים "בלי גלוטן" =====
-const GF_SUB={lbread:'gfbread',wbread:'gfbread',rpita:'gfbread',rtort:'gfwrap',rpasta:'gfpasta',bread:'gfbread',pita:'gfbread',tortilla:'gfwrap',pasta:'gfpasta',couscous:'quinoa',bulgur:'quinoa',ptitim:'rice',cracker:'ricecake',schnitzel:'gfschn',oats:'gfoats'};
+const GF_SUB={challah:'gfbread',lbread:'gfbread',wbread:'gfbread',rpita:'gfbread',rtort:'gfwrap',rpasta:'gfpasta',bread:'gfbread',pita:'gfbread',tortilla:'gfwrap',pasta:'gfpasta',couscous:'quinoa',bulgur:'quinoa',ptitim:'rice',cracker:'ricecake',schnitzel:'gfschn',oats:'gfoats'};
 const GF_NAME=[[/לחם מלא|פיתה מלאה/g,'לחם ללא גלוטן'],[/חצי פיתה ללא גלוטן/g,'לחם ללא גלוטן'],[/טוסט מלא/g,'טוסט ללא גלוטן'],[/טורטייה מלאה/g,'טורטייה ללא גלוטן'],[/פסטה מלאה/g,'פסטה ללא גלוטן'],[/^פסטה(?! ללא)/,'פסטה ללא גלוטן'],[/ פסטה(?! ללא)/g,' פסטה ללא גלוטן'],
  [/קוסקוס/g,'קינואה'],[/בורגול/g,'קינואה'],[/פתיתים/g,'אורז'],[/קרקרים מלאים/g,'פריכיות אורז'],[/שניצל אפוי/g,'שניצל ללא גלוטן'],[/שיבולת שועל/g,'שיבולת שועל ללא גלוטן'],[/ושיבולת$/,'ושיבולת ללא גלוטן'],
  [/בחצי לחם ללא גלוטן/,'בפרוסת לחם ללא גלוטן'],[/^טוסט גבינה/,'טוסט ללא גלוטן עם גבינה'],[/^סנדוויץ׳/,'סנדוויץ׳ בלחם ללא גלוטן:'],[/^טוסט(?! ללא)/,'טוסט ללא גלוטן'],[/^פרוסה/,'פרוסה ללא גלוטן'],[/^כריך מלחם ללא גלוטן/,'כריך מלחם ללא גלוטן'],[/ולחם$/,'ולחם ללא גלוטן']];
