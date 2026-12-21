@@ -1,4 +1,4 @@
-const VER='22.12-4';
+const VER='22.12-5';
 'use strict';
 // ===== עזרים =====
 const $=id=>document.getElementById(id);
@@ -22,7 +22,7 @@ const hash=s=>[...s].reduce((a,c)=>(a*31+c.charCodeAt(0))%2147483647,7)||1;
 const blank=()=>({profile:{name:'',sex:'f',age:'',h:'',w:'',fat:'',act:1.25,work:'desk',steps:'',wake:'06:30',bed:'22:30',simple:true,lunch:'buy',left:true,out:'08:00',back:'16:00',bfast:'quick',sleep:7,goal:'lose',goalW:'',rate:.4,likes:[],dislikes:[],allergy:[],diet:'all',diag:[],meds:[],sched:[]},
  labs:[],workouts:[],weights:[],log:[],plan:null,adj:0,checkins:[],cgm:[]});
 let DB;try{DB=JSON.parse(localStorage.getItem('diet1')||'null')}catch(e){}
-if(!DB||!DB.people){DB={cur:'me',people:{me:blank()}}}
+if(!DB||!DB.people){DB={cur:'me',people:{me:blank()}};DB.people.me.profile.versDef='reg'}
 let ME=DB.people[DB.cur]||Object.values(DB.people)[0];
 Object.values(DB.people).forEach(x=>{x.cgm=x.cgm||[]});
 let savedT=0;function savedMark(){let e=document.getElementById('saved');if(!e){e=document.createElement('div');e.id='saved';e.textContent='נשמר ✓';e.setAttribute('role','status');document.body.append(e)}e.classList.add('on');clearTimeout(savedT);savedT=setTimeout(()=>e.classList.remove('on'),1600)}
@@ -324,7 +324,12 @@ function go(t){TAB=t;document.querySelectorAll('#tabs button').forEach(b=>b.setA
 $('tabs').onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.t)};
 $('hAv').onclick=()=>peopleSheet();
 $('fab').onclick=()=>plateSheet();
-function render(){DPC={};syncCustom();const p=P();$('hAv').textContent=(p.name||'?').trim()[0]||'?';
+// רגיל או מלא: מחליף את המוצר בכל המנות (חוץ מהמנות שהמשתמש בנה בעצמו), כולל השם
+const verOf=v=>{const p=P(),x=(p.vers||{})[v.b];return x&&FOODS[x]?x:p.versDef==='reg'?v.reg:v.b};
+let VSIG='';function applyVers(){const M={};VERS.forEach(v=>{const k=verOf(v);if(k!==v.b)M[v.b]=k});const sig=JSON.stringify(M);if(sig===VSIG)return false;VSIG=sig;
+ MEALS.forEach(m=>{if(m.user)return;if(!m.i0){m.i0=m.i;m.n0=m.n}m.i=m.i0.map(([k,g])=>[M[k]||k,g]);let n=m.n0;Object.values(M).forEach(k=>{const r=VNAME[k];if(r&&m.i.some(([x])=>x===k))n=n.replace(r[0],r[1])});m.n=n});ALTC={};return true}
+function setVer(b,k){const p=P();if(b==='*'){p.versDef=k;p.vers={}}else(p.vers=p.vers||{})[b]=k;if(applyVers()&&ME.plan){rebuildFrom();refit()}save();render()}
+function render(){DPC={};syncCustom();const p=P();if(applyVers()&&ME.plan)refit();$('hAv').textContent=(p.name||'?').trim()[0]||'?';
  const d=new Date();$('hSub').textContent=`${p.name?p.name+' · ':''}יום ${DFULL[d.getDay()]}, ${d.getDate()}.${d.getMonth()+1}`;
  $('fab').classList.toggle('hide',TAB==='profile');
  document.querySelector('#tabs [data-t=profile]')?.classList.toggle('need',!bmr(p));
@@ -554,7 +559,7 @@ function reroll(d,i){const day=ME.plan.days.find(x=>x.date===d),m=day.meals[i];s
 
 // ===== מסך: קניות =====
 const GROUP=k=>{const t=FOODS[k].t;if(['croissant','choccookie','biscuit','yeastcake','cheesecake','brownie','icecream','rugelach','cerbar','milkchoc','halva','waffle','darkchoc'].includes(k))return'🍪 מתוקים ופינוקים';if(t.includes('meat')||t.includes('fish')||t.includes('egg')||k==='tofu'||k==='falafel')return'🥩 חלבון';if(t.includes('dairy'))return'🥛 חלב וגבינות';
- if(['oats','rice','quinoa','bulgur','buckwheat','pasta','bread','pita','tortilla','ricecake','lentil','chickpea','edamame','couscous','ptitim','cracker','gfbread','gfwrap','gfpasta','gfoats'].includes(k))return'🌾 דגנים, לחם וקטניות';
+ if(['oats','rice','quinoa','bulgur','buckwheat','pasta','bread','pita','tortilla','wbread','rpita','rpasta','wrice','brice','rtort','ricecake','lentil','chickpea','edamame','couscous','ptitim','cracker','gfbread','gfwrap','gfpasta','gfoats'].includes(k))return'🌾 דגנים, לחם וקטניות';
  if(['banana','apple','orange','clementine','kiwi','grapefruit','berries','dates','lemon','avocado','pear','grapes','watermelon'].includes(k))return'🍎 פירות';
  if(['tomato','cucumber','pepper','onion','carrot','broccoli','zucchini','mushroom','lettuce','spinach','cabbage','gbeans','crushed','sweetp','potato','corn','peas','eggplant','cauli'].includes(k))return'🥦 ירקות';return'🫒 שונות'};
 function weekList(w=pkgWin()){const t=w.from,e=w.to,m={};
@@ -812,6 +817,9 @@ function vProfile(){const p=P(),T=targets();const chips=(arr,opts,field)=>Object
  <p class="tiny" style="margin:8px 0 0">✍️ אחר: אלרגיה או רגישות שלא ברשימה. כל מוצר ומנה שיש בשם שלהם את המילה הזו לא ייכנסו לתפריט.</p>${tagList('allergyX','למשל: תות, קיווי, חרדל')}
  <label class="f"><span>סגנון תזונה</span><select class="in" onchange="setP('diet',this.value)">${[['all','הכל'],['pesc','בלי בשר (דגים כן)'],['veg','צמחוני'],['vegan','טבעוני']].map(([k,n])=>`<option value="${k}" ${p.diet===k?'selected':''}>${n}</option>`).join('')}</select></label>
  ${p.diet==='vegan'?`<div class="note small">🌱 החלבון מגיע מקטניות, טופו, אדממה, טחינה ואגוזים.<div style="margin-top:6px">${MD} בתפריט טבעוני צריך תוסף ויטמין B12, ולבדוק ברזל, ויטמין D ואומגה 3 בבדיקות הדם.</div></div>`:p.diet==='veg'?`<div class="note small">🥚 החלבון מגיע מביצים, גבינות, יוגורט, קטניות וטופו.</div>`:''}</div>`;
+ h+=`<div class="card"><h2>🔁 רגיל או מלא?</h2><p class="small" style="margin:0 0 8px">בוחרים מה אתם באמת קונים. היעד היומי לא משתנה: אם בחרתם משהו עשיר יותר, התפריט מקטין קצת את המנה או מוריד משהו אחר באותו יום.</p>
+ <div class="grid2" style="margin-bottom:8px"><button class="btn sm" onclick="setVer('*','reg')">הכל רגיל</button><button class="btn sm" onclick="setVer('*','whole')">הכל מלא ורזה</button></div>
+ ${VERS.map(v=>{const c=verOf(v),A=FOODS[v.o[0][0]],B=FOODS[c],dk=Math.round(B.v[0]-A.v[0]),df=B.v[4]-A.v[4];return `<div class="vrow"><b>${v.n}</b><div class="seg">${v.o.map(([k,l])=>`<button aria-pressed="${c===k}" onclick="setVer('${v.b}','${k}')">${l}</button>`).join('')}</div>${c!==v.o[0][0]?`<div class="tiny">${dk?`${dk>0?'+':'−'}${Math.abs(dk)} קל׳ ל-100 ג׳`:'כמעט אותן קלוריות'}${Math.abs(df)>=1?` · סיבים: ${r(B.v[4],1)} ג׳ במקום ${r(A.v[4],1)}`:''}${df<-1?', פחות שובע':''}${sugarIssue()&&GI[c]>(GI[v.b]||0)+5?' · ⚕️ עם סוכר גבוה עדיף מלא, לבדוק מול רופא / דיאטנית':''}</div>`:''}</div>`}).join('')}</div>`;
  h+=`<div class="card"><h2>🩺 בריאות ${MD}</h2><h3>אבחנות</h3><div>${chips(p.diag||[],Object.fromEntries(Object.entries(DIAG).map(([k,d])=>[k,d.n])),'diag')}</div>
  <p class="tiny" style="margin:8px 0 0">✍️ אחר: אבחנה שלא ברשימה. היא תופיע בדוח לרופא, אבל התפריט לא משתנה לפיה. ${MD}</p>${tagList('diagX','למשל: אנמיה, מיגרנה')}
  <h3>תרופות ותוספים</h3>${tagList('meds','שם התרופה + מינון')}
@@ -837,7 +845,7 @@ function addTag(f){const el=$('add_'+f),v=el.value.trim();if(!v)return;(P()[f]=P
 function peopleSheet(){openSheet(`<h2>👥 מי משתמש עכשיו?</h2>${Object.entries(DB.people).map(([id,x])=>`<div class="kv"><button class="btn ${id===DB.cur?'pri':''} grow" style="justify-content:flex-start" onclick="switchTo('${id}')">${id===DB.cur?'✓ ':''}${esc(x.profile.name||'בלי שם')}</button>${Object.keys(DB.people).length>1?`<button class="btn sm" onclick="delPerson('${id}')">🗑️</button>`:''}</div>`).join('')}
  <button class="btn full" style="margin-top:10px" onclick="newPerson()">+ אדם חדש</button><button class="btn full" style="margin-top:10px" onclick="$('impFile').click()">📂 טעינת תיק מקובץ</button>`)}
 function switchTo(id){DB.cur=id;ME=DB.people[id];save();closeSheet();go('today')}
-function newPerson(){const id='p'+Date.now();DB.people[id]=blank();switchTo(id);go('profile')}
+function newPerson(){const id='p'+Date.now();DB.people[id]=blank();DB.people[id].profile.versDef='reg';switchTo(id);go('profile')}
 function delPerson(id){if(!confirm('למחוק את כל הנתונים של '+(DB.people[id].profile.name||'האדם הזה')+'?'))return;delete DB.people[id];if(DB.cur===id)DB.cur=Object.keys(DB.people)[0];ME=DB.people[DB.cur];save();closeSheet();render()}
 function exportData(){const b=new Blob([JSON.stringify({diet1:1,person:ME},null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=`diet-${P().name||'backup'}-${TODAY()}.json`;a.click()}
 $('impFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const j=JSON.parse(await f.text());const per=j.person||j;if(!per.profile)throw 0;

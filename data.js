@@ -42,6 +42,18 @@ gouda:{n:'גבינה צהובה 9%',v:[215,30,1,9,0,1,700,5.5],q:'גבינה צ�
  pasta:{n:'פסטה מלאה (יבש)',v:[352,14,67,2.5,9,3,6,.4],q:'פסטה מלאה',t:['gluten','vegan']},
  bread:{n:'לחם מלא',v:[250,10,42,3.5,7,4,450,.7],q:'לחם מלא',u:30,uName:'פרוסה',t:['gluten','vegan']},
  pita:{n:'פיתה מלאה',v:[266,10,53,2.5,7,2,500,.4],q:'פיתה מלאה',u:75,uName:'פיתה',t:['gluten','vegan']},
+ wbread:{n:'לחם לבן',v:[265,9,49,3.2,2.7,5,490,.7],q:'לחם לבן',u:30,uName:'פרוסה',t:['gluten','vegan']},
+ rpita:{n:'פיתה רגילה',v:[275,9,55,1.2,2.2,2,530,.2],q:'פיתות',u:85,uName:'פיתה',t:['gluten','vegan']},
+ rpasta:{n:'פסטה רגילה (יבש)',v:[358,12.5,72,1.5,3,3,6,.3],q:'פסטה',t:['gluten','vegan']},
+ wrice:{n:'אורז לבן רגיל (יבש)',v:[360,6.7,80,.6,1,.1,5,.2],q:'אורז לבן',t:['vegan']},
+ brice:{n:'אורז מלא (יבש)',v:[362,7.5,76,2.7,3.5,.8,5,.5],q:'אורז מלא',t:['vegan']},
+ rtort:{n:'טורטייה רגילה',v:[310,8,52,7.5,2.5,2,650,2.5],q:'טורטיות',u:45,uName:'טורטייה',t:['gluten','vegan']},
+ rbeef:{n:'בקר טחון רגיל (20% שומן)',v:[254,17,0,20,0,0,70,7.5],q:'בשר בקר טחון רגיל',t:['meat','purine']},
+ cottage9:{n:"קוטג' 9%",v:[130,10,1.5,9,0,1.5,380,5.8],q:"קוטג' 9%",t:['dairy']},
+ white9:{n:'גבינה לבנה 9%',v:[130,8,3.5,9,0,3.5,400,5.8],q:'גבינה לבנה 9%',t:['dairy']},
+ labane9:{n:'לבנה 9%',v:[125,5.5,4,9,0,4,300,6],q:'לבנה 9%',t:['dairy']},
+ milk3:{n:'חלב 3%',v:[60,3.3,4.8,3,0,4.8,44,1.9],q:'חלב 3%',t:['dairy']},
+ wtahini:{n:'טחינה מלאה',v:[640,22,12,57,12,.5,40,8],q:'טחינה מלאה',t:['sesame','vegan']},
  tortilla:{n:'טורטייה מלאה',v:[290,9,46,7.5,6,2,600,2],q:'טורטייה מלאה',u:45,uName:'טורטייה',t:['gluten','vegan']},
  gfbread:{n:'לחם ללא גלוטן',v:[245,4,45,5,6,3,450,.7],q:'לחם ללא גלוטן',u:30,uName:'פרוסה',t:['vegan']},
  gfwrap:{n:'טורטייה ללא גלוטן',v:[300,5,52,8,4,2,500,2],q:'טורטייה ללא גלוטן',u:45,uName:'טורטייה',t:['vegan']},
@@ -107,7 +119,7 @@ gouda:{n:'גבינה צהובה 9%',v:[215,30,1,9,0,1,700,5.5],q:'גבינה צ�
 };
 
 // אינדקס גליקמי (GI): כמה מהר הפחמימה במזון מעלה סוכר, 0-100. מקור: הטבלאות הבינלאומיות (Atkinson 2008, אוניברסיטת סידני). ברירת מחדל למה שלא מופיע: 35.
-const GI={oats:55,rice:58,quinoa:53,bulgur:48,buckwheat:50,pasta:45,bread:70,pita:62,tortilla:50,ricecake:82,sweetp:61,potato:78,lentil:30,chickpea:35,
+const GI={wbread:75,rpita:68,rpasta:50,wrice:72,brice:55,rtort:60,oats:55,rice:58,quinoa:53,bulgur:48,buckwheat:50,pasta:45,bread:70,pita:62,tortilla:50,ricecake:82,sweetp:61,potato:78,lentil:30,chickpea:35,
  banana:51,apple:36,orange:43,clementine:45,kiwi:50,grapefruit:25,berries:40,dates:50,honey:60,milk:32,pyog:30,greek:30,ppud:35,cottage:30,white:30,carrot:39,
  edamame:18,tofu:15,almond:15,walnut:15,pbutter:14,avocado:10,whey:30,
  schnitzel:55,gfbread:72,gfwrap:60,gfpasta:55,gfoats:55,gfschn:55,couscous:65,ptitim:65,cracker:60,corn:52,peas:48,pear:38,grapes:53,watermelon:72,hummus:10,croissant:67,choccookie:60,biscuit:70,yeastcake:65,cheesecake:50,brownie:55,icecream:55,rugelach:65,cerbar:60,milkchoc:45,halva:30,waffle:65,falafel:40,labane:30,eggplant:15,cauli:15,mozz:30,darkchoc:25,
@@ -333,6 +345,14 @@ const MEDS=[
 const ALLERGY={dairy:'חלב / לקטוז',gluten:'גלוטן',nuts:'אגוזים',peanuts:'בוטנים',egg:'ביצים',fish:'דגים',soy:'סויה',sesame:'שומשום'};
 
 // מנות שדורשות מצרכים או הכנה פחות יומיומיים: לא נכנסות במצב "אוכל פשוט של בית"
+// רגיל או מלא/רזה: כל אחד בוחר בפרופיל. o[0] = מה שבמתכון, reg = מה שרוב האנשים קונים
+const VERS=[{b:'bread',n:'לחם',o:[['bread','מלא'],['wbread','לבן']],reg:'wbread'},{b:'pita',n:'פיתה',o:[['pita','מלאה'],['rpita','רגילה']],reg:'rpita'},
+ {b:'pasta',n:'פסטה',o:[['pasta','מלאה'],['rpasta','רגילה']],reg:'rpasta'},{b:'rice',n:'אורז',o:[['rice','בסמטי'],['wrice','לבן'],['brice','מלא']],reg:'wrice'},
+ {b:'tortilla',n:'טורטייה',o:[['tortilla','מלאה'],['rtort','רגילה']],reg:'rtort'},{b:'beef',n:'בשר טחון',o:[['beef','רזה'],['rbeef','רגיל']],reg:'rbeef'},
+ {b:'cottage',n:"קוטג'",o:[['cottage','5%'],['cottage9','9%']],reg:'cottage'},{b:'white',n:'גבינה לבנה',o:[['white','5%'],['white9','9%']],reg:'white'},
+ {b:'labane',n:'לבנה',o:[['labane','5%'],['labane9','9%']],reg:'labane'},{b:'milk',n:'חלב',o:[['milk','1%'],['milk3','3%']],reg:'milk3'},
+ {b:'tahini',n:'טחינה',o:[['tahini','גולמית'],['wtahini','מלאה']],reg:'tahini'}];
+const VNAME={wbread:[/(לחם|טוסט) מלא/g,'$1'],rpita:[/פיתה מלאה/g,'פיתה'],rpasta:[/פסטה מלאה/g,'פסטה'],rtort:[/טורטייה מלאה/g,'טורטייה'],brice:[/אורז(?! מלא)/g,'אורז מלא'],rbeef:[/ רזה/g,''],wtahini:[/טחינה(?! מלאה)/g,'טחינה מלאה']};
 // תוספות חלבון: מתחלפות כל יום, לא רק מוצרי חלב
 const PROTX=['ppud','yogfruit','cottuna','edam','eggs2','xtuna','xturk','xchick','xchsal','xtofu','xsard'];
 const SPECIAL=new Set(['xtofu','oat','smooth','majadra','tofu','tunasal','fish','denis','salmon','lentsoup','edam','hummus']);
@@ -362,7 +382,7 @@ const EATOUT=[
  {n:'אירוע / חתונה',v:[['מנה צמחונית או טבעונית מוזמנת מראש, עם ירקות',550,20,''],['ראשונות: סלטים וחומוס',250,8,'']],gf:[['מנה עיקרית בשר או דג עם ירקות, בלי לחם',650,45],['ראשונות: סלטים פשוטים',200,4]],gt:'להימנע ממצופים, מרטבים סמיכים ומבצקים. אפשר לבקש מראש מנה ללא גלוטן.',e:'🥂',ok:[['מנה עיקרית בשר או דג עם ירקות, בלי לחם',650,45],['ראשונות: סלטים ומעט חומוס',250,6]],no:['להגיע רעבים','קבלת פנים מטוגנת','קינוח מלא'],tip:'אוכלים משהו עם חלבון לפני שיוצאים. מים בין כל משקה.'}
 ];
 // ===== גרסאות בלי גלוטן: אותה מנה עם לחם, פסטה ושיבולת ללא גלוטן. נכנסות לתפריט רק כשמסמנים "בלי גלוטן" =====
-const GF_SUB={bread:'gfbread',pita:'gfbread',tortilla:'gfwrap',pasta:'gfpasta',couscous:'quinoa',bulgur:'quinoa',ptitim:'rice',cracker:'ricecake',schnitzel:'gfschn',oats:'gfoats'};
+const GF_SUB={wbread:'gfbread',rpita:'gfbread',rtort:'gfwrap',rpasta:'gfpasta',bread:'gfbread',pita:'gfbread',tortilla:'gfwrap',pasta:'gfpasta',couscous:'quinoa',bulgur:'quinoa',ptitim:'rice',cracker:'ricecake',schnitzel:'gfschn',oats:'gfoats'};
 const GF_NAME=[[/לחם מלא|פיתה מלאה/g,'לחם ללא גלוטן'],[/חצי פיתה ללא גלוטן/g,'לחם ללא גלוטן'],[/טוסט מלא/g,'טוסט ללא גלוטן'],[/טורטייה מלאה/g,'טורטייה ללא גלוטן'],[/פסטה מלאה/g,'פסטה ללא גלוטן'],[/^פסטה(?! ללא)/,'פסטה ללא גלוטן'],[/ פסטה(?! ללא)/g,' פסטה ללא גלוטן'],
  [/קוסקוס/g,'קינואה'],[/בורגול/g,'קינואה'],[/פתיתים/g,'אורז'],[/קרקרים מלאים/g,'פריכיות אורז'],[/שניצל אפוי/g,'שניצל ללא גלוטן'],[/שיבולת שועל/g,'שיבולת שועל ללא גלוטן'],[/ושיבולת$/,'ושיבולת ללא גלוטן'],
  [/בחצי לחם ללא גלוטן/,'בפרוסת לחם ללא גלוטן'],[/^טוסט גבינה/,'טוסט ללא גלוטן עם גבינה'],[/^סנדוויץ׳/,'סנדוויץ׳ בלחם ללא גלוטן:'],[/^טוסט(?! ללא)/,'טוסט ללא גלוטן'],[/^פרוסה/,'פרוסה ללא גלוטן'],[/^כריך מלחם ללא גלוטן/,'כריך מלחם ללא גלוטן'],[/ולחם$/,'ולחם ללא גלוטן']];
