@@ -79,6 +79,18 @@ gouda:{n:'גבינה צהובה 9%',v:[215,30,1,9,0,1,700,5.5],q:'גבינה צ�
  labane:{n:'לבנה 5%',v:[90,6,4,5,0,4,300,3.2],q:'לבנה 5%',t:['dairy']},
  mozz:{n:'מוצרלה',v:[250,22,2,17,0,1,500,10],q:'מוצרלה',t:['dairy']},
  falafel:{n:'פלאפל אפוי',v:[260,11,28,12,6,2,450,1.5],q:'פלאפל קפוא',u:20,uName:'כדור',t:['vegan']},
+ croissant:{n:'קרואסון חמאה',v:[406,8,45,21,2.5,11,400,12],q:'קרואסון חמאה',u:60,uName:'יח׳',t:['gluten','dairy']},
+ choccookie:{n:'עוגיית שוקולד צ׳יפס',v:[480,5,65,22,2,35,300,11],q:'עוגיות שוקולד צ׳יפס',u:15,uName:'יח׳',t:['gluten','dairy','egg']},
+ biscuit:{n:'ביסקוויט פתי בר',v:[440,7,75,12,2,22,350,5],q:'ביסקוויט פתי בר',u:6,uName:'יח׳',t:['gluten']},
+ yeastcake:{n:'עוגת שמרים שוקולד',v:[400,6,50,19,2,25,250,8],q:'עוגת שמרים שוקולד',u:50,uName:'פרוסה',t:['gluten','dairy','egg']},
+ cheesecake:{n:'עוגת גבינה אפויה',v:[300,7,25,19,.5,20,250,10],q:'עוגת גבינה',u:80,uName:'פרוסה',t:['gluten','dairy','egg']},
+ brownie:{n:'בראוני',v:[430,5,55,21,2.5,35,200,7],q:'בראוניז',u:40,uName:'ריבוע',t:['gluten','dairy','egg']},
+ icecream:{n:'גלידה',v:[210,3.5,24,11,.5,21,80,7],q:'גלידה',u:60,uName:'כדור',t:['dairy']},
+ rugelach:{n:'רוגלך שוקולד',v:[440,6,52,23,2,25,200,9],q:'רוגלך שוקולד',u:25,uName:'יח׳',t:['gluten','dairy']},
+ cerbar:{n:'חטיף דגנים (בסגנון פיטנס)',v:[400,6,72,9,5,25,250,3],q:'חטיף דגנים',u:23,uName:'יח׳',t:['gluten']},
+ milkchoc:{n:'שוקולד חלב',v:[535,7.5,59,30,2,52,80,18],q:'שוקולד חלב',u:5,uName:'קובייה',t:['dairy']},
+ halva:{n:'חלבה',v:[500,12,52,28,4,45,150,4],q:'חלבה',t:['vegan','sesame']},
+ waffle:{n:'וופל במילוי קרם',v:[520,5,62,28,1.5,35,100,15],q:'ופלים',u:10,uName:'יח׳',t:['gluten']},
  hummus:{n:'חומוס (ממרח)',v:[250,8,11,19,5,.5,400,2.5],q:'סלט חומוס',t:['vegan','sesame']},
  couscous:{n:'קוסקוס (יבש)',v:[360,12,73,1,4,1,10,.2],q:'קוסקוס',t:['gluten','vegan']},
  ptitim:{n:'פתיתים (יבש)',v:[355,12,72,1.5,3,2,10,.3],q:'פתיתים',t:['gluten','vegan']},
@@ -98,14 +110,14 @@ gouda:{n:'גבינה צהובה 9%',v:[215,30,1,9,0,1,700,5.5],q:'גבינה צ�
 const GI={oats:55,rice:58,quinoa:53,bulgur:48,buckwheat:50,pasta:45,bread:70,pita:62,tortilla:50,ricecake:82,sweetp:61,potato:78,lentil:30,chickpea:35,
  banana:51,apple:36,orange:43,clementine:45,kiwi:50,grapefruit:25,berries:40,dates:50,honey:60,milk:32,pyog:30,greek:30,ppud:35,cottage:30,white:30,carrot:39,
  edamame:18,tofu:15,almond:15,walnut:15,pbutter:14,avocado:10,whey:30,
- schnitzel:55,gfbread:72,gfwrap:60,gfpasta:55,gfoats:55,gfschn:55,couscous:65,ptitim:65,cracker:60,corn:52,peas:48,pear:38,grapes:53,watermelon:72,hummus:10,falafel:40,labane:30,eggplant:15,cauli:15,mozz:30,darkchoc:25,
+ schnitzel:55,gfbread:72,gfwrap:60,gfpasta:55,gfoats:55,gfschn:55,couscous:65,ptitim:65,cracker:60,corn:52,peas:48,pear:38,grapes:53,watermelon:72,hummus:10,croissant:67,choccookie:60,biscuit:70,yeastcake:65,cheesecake:50,brownie:55,icecream:55,rugelach:65,cerbar:60,milkchoc:45,halva:30,waffle:65,falafel:40,labane:30,eggplant:15,cauli:15,mozz:30,darkchoc:25,
  tomato:15,cucumber:15,pepper:15,onion:15,broccoli:15,zucchini:15,mushroom:15,lettuce:15,spinach:15,cabbage:15,gbeans:15,crushed:30,lemon:20};
 // יחס משקל אחרי בישול למשקל לפני (המשקלים בתפריט הם תמיד לפני בישול)
 const COOK={rice:2.8,quinoa:2.7,bulgur:2.6,buckwheat:2.5,pasta:2.3,lentil:2.4,chicken:.75,pargit:.72,beef:.75,salmon:.82,tilapia:.8,denis:.8,couscous:2.5,ptitim:2.3,hodu:.75,sweetp:.9,potato:.95};
 // כמה מהמוצר שקונים באמת נאכל (דג שלם, שימורים עם נוזל)
 const YIELD={denis:.45,tuna:.8,chickpea:.6};
 // צעד העיגול ביחידות (ברירת מחדל: יחידה שלמה)
-const STEP={pear:.5,bread:.5,pita:.5,tortilla:.5,banana:.5,apple:.5};
+const STEP={croissant:.5,yeastcake:.5,cheesecake:.5,brownie:.5,icecream:.5,cerbar:.5,pear:.5,bread:.5,pita:.5,tortilla:.5,banana:.5,apple:.5};
 
 // ארוחות. s: סוג (b=בוקר l=צהריים d=ערב s=ביניים pre=לפני אימון post=אחרי אימון). i: [מזון, גרם]
 const MEALS=[
@@ -214,6 +226,20 @@ const MEALS=[
  {id:'buyhumv',n:'צלחת חומוס עם גרגירים וסלט, מהחומוסייה',e:'🧆',s:['l'],i:[['hummus',150],['chickpea',60],['tomato',100],['cucumber',100],['onion',20],['pita',40]]},
  {id:'post9',n:'סלט גרגירי חומוס קטן עם ירקות',e:'🥗',s:['post','s'],i:[['chickpea',120],['tomato',100],['cucumber',100],['tahini',10],['lemon',10]]},
  {id:'buyfal',n:'צלחת פלאפל עם סלטים וטחינה, בלי פיתה',e:'🧆',s:['l'],i:[['falafel',120],['tomato',120],['cucumber',120],['cabbage',80],['tahini',15]]},
+ // ===== פינוקים אמיתיים: מנה שנכנסת ליעד. s:['t'] = פינוק מתוכנן (קינוח אחרי ארוחת הצהריים) =====
+ {id:'tcrois',n:'קרואסון חמאה וקפה הפוך',e:'🥐',s:['t'],i:[['croissant',60],['milk',150]]},
+ {id:'tcook',n:'עוגיות שוקולד צ׳יפס עם כוס חלב',e:'🍪',s:['t'],i:[['choccookie',30],['milk',200]]},
+ {id:'tbisc',n:'ביסקוויטים פתי בר עם תה',e:'🫖',s:['t'],i:[['biscuit',30]]},
+ {id:'tcake',n:'פרוסת עוגת שמרים שוקולד וקפה',e:'🍰',s:['t'],i:[['yeastcake',50],['milk',150]]},
+ {id:'tchees',n:'פרוסת עוגת גבינה עם פירות יער',e:'🍰',s:['t'],i:[['cheesecake',80],['berries',50]]},
+ {id:'tbrown',n:'בראוני עם כדור גלידה',e:'🍫',s:['t'],i:[['brownie',40],['icecream',60]]},
+ {id:'tice',n:'גלידה עם פירות יער',e:'🍨',s:['t'],i:[['icecream',120],['berries',60]]},
+ {id:'trug',n:'רוגלך שוקולד וקפה',e:'🥐',s:['t'],i:[['rugelach',50],['milk',150]]},
+ {id:'tbar',n:'חטיף דגנים וקפה הפוך',e:'🍫',s:['t'],i:[['cerbar',23],['milk',150]]},
+ {id:'tmilkc',n:'שורה של שוקולד חלב',e:'🍫',s:['t'],i:[['milkchoc',25]]},
+ {id:'thalva',n:'חלבה עם קפה שחור',e:'☕',s:['t'],i:[['halva',30]]},
+ {id:'twaff',n:'ופלים עם תה',e:'🧇',s:['t'],i:[['waffle',30]]},
+ {id:'tdark',n:'שוקולד מריר ושקדים',e:'🍫',s:['t'],i:[['darkchoc',20],['almond',15]]},
  {id:'post2',n:'קוטג׳, לחם מלא ופרי',e:'🧀',s:['post'],i:[['cottage',250],['bread',60],['clementine',150]]},
 ];
 
@@ -313,6 +339,7 @@ const BUY=new Set(['buyfal','buyhumv','buyhum','buyfeta','buyshak','buyquin','bu
 const BUYTIP='איך לבחור: חלבון בגודל כף יד (עוף, טונה או ביצים), הרבה ירקות, רוטב בצד (כף שמן זית או טחינה), ופחמימה אחת קטנה. בלי קרוטונים, בלי רוטב מתוק, ובלי שתייה ממותקת.';
 
 // מתוק עם מעט סוכר: לשימוש בכפתור "בא לי משהו מתוק"
+const TREAT=new Set(['tcrois','tcook','tbisc','tcake','tchees','tbrown','tice','trug','tbar','tmilkc','thalva','twaff','tdark']);
 const SWEET=new Set(['choco','chocyog','bakedap','frozban','dateal','grkbowl','grkapple','yogbowl','yogfruit','ppud','pearnuts','post3','yogapple','apple']);
 // אוכל בחוץ: מה הכי כדאי להזמין. הקלוריות והחלבון הם הערכה למנה רגילה בישראל
 const EATOUT=[
@@ -339,4 +366,4 @@ const GF_NAME=[[/לחם מלא|פיתה מלאה/g,'לחם ללא גלוטן'],[
   add.push({...m,id:m.id+'_gf',gf:1,n:m.n+', בלי לחם',i:m.i.filter(([k])=>!GF_SUB[k])});return}
  let n=m.n;GF_NAME.forEach(([a,b])=>{n=n.replace(a,b)});if(n===m.n)n+=m.i.some(([k])=>k==='bread')?', עם לחם ללא גלוטן':' (שיבולת ללא גלוטן)';
  add.push({...m,id:m.id+'_gf',gf:1,n,i:m.i.map(([k,g])=>{const t=GF_SUB[k];if(!t)return[k,g];return[t,Math.round(g*FOODS[k].v[0]/FOODS[t].v[0])]})})});
- add.forEach(v=>{const o=v.id.slice(0,-3);MEALS.push(v);[BOX,COOKED,BUY,SWEET,SPECIAL].forEach(S=>{if(S.has(o))S.add(v.id)});if(PREP[o])PREP[v.id]=PREP[o]})})();
+ add.forEach(v=>{const o=v.id.slice(0,-3);MEALS.push(v);[BOX,COOKED,BUY,SWEET,SPECIAL,TREAT].forEach(S=>{if(S.has(o))S.add(v.id)});if(PREP[o])PREP[v.id]=PREP[o]})})();

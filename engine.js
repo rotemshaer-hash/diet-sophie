@@ -25,31 +25,32 @@ const SHARE={b:.27,l:.35,s:.12,d:.26,pre:.08,post:.15,x:.09};
 const SHARE_Q={b:.2,l:.36,s:.11,d:.33,pre:.08,post:.14,x:.09};// בוקר קטן ומהיר, ערב עיקרי בבית
 const SHARE_S={b:.29,l:.37,s:.11,d:.23,pre:.08,post:.14,x:.09};
 const MAIN=new Set(['b','l','d']);
-const glCap=(slot,sugar)=>sugar?(MAIN.has(slot)?20:12):1e9;// עומס גליקמי לארוחה: עד 10 נמוך, 11-19 בינוני, 20 ומעלה גבוה
+const glCap=(slot,sugar)=>sugar?(MAIN.has(slot)?20:slot==='t'?15:12):1e9;// t = פינוק מתוכנן// עומס גליקמי לארוחה: עד 10 נמוך, 11-19 בינוני, 20 ומעלה גבוה
 
 // בונה כמויות ליום שלם: פוגע ביעד הקלוריות והחלבון, ושומר על תקרת עומס גליקמי לארוחה כשצריך.
 // ms: [{id, slot}], K: קלוריות, Pr: חלבון. מחזיר {meals: [[[מזון, גרם]...]...], tot, caps}
 function solve(ms,K,Pr,sugar,SHo){
  const SH=SHo||(sugar?SHARE_S:SHARE),sh=ms.reduce((a,m)=>a+(SH[m.slot]||.1),0);
  const M=ms.map(m=>{const T=MEALS.find(x=>x.id===m.id),base=nut(T.i),cap=glCap(m.slot,sugar);
-  const s=cl((SH[m.slot]||.1)/sh*K/base.k,.5,2.2);
+  const fix=m.slot==='t',s=fix?1:cl((SH[m.slot]||.1)/sh*K/base.k,.5,2.2);// פינוק: מנה קבועה ואמיתית, ושאר היום מתאים את עצמו
   const gC=nut(T.i.filter(([k])=>grp(k)==='C')).gl,gR=base.gl-gC;let c=s;
   if(gC>0&&gR*s+gC*c>cap)c=Math.max(.15*s,(cap-gR*s)/gC);// מקטינים רק את הפחמימה, לא את כל הארוחה
-  return{T,s,c,cap}});
+  return{T,s,c,cap,fix}});
  // מכפיל אחד למקורות החלבון ואחד לשאר: שתי משוואות (קלוריות, חלבון), שני נעלמים
- const agg=g=>M.reduce((a,x)=>{const n=nut(x.T.i.filter(([k])=>grp(k)===g)),f=g==='C'?x.c:x.s;a.k+=n.k*f;a.p+=n.p*f;return a},{k:0,p:0});
+ const FX=M.filter(x=>x.fix).reduce((a,x)=>{const n=nut(x.T.i.map(([k,g])=>[k,g*(grp(k)==='C'?x.c:1)]));a.k+=n.k;a.p+=n.p;return a},{k:0,p:0});K-=FX.k;Pr-=FX.p;
+ const agg=g=>M.reduce((a,x)=>{if(x.fix)return a;const n=nut(x.T.i.filter(([k])=>grp(k)===g)),f=g==='C'?x.c:x.s;a.k+=n.k*f;a.p+=n.p*f;return a},{k:0,p:0});
  const C=agg('C'),Pg=agg('P'),O=agg('O');let aP=1,aO=1;
  const det=Pg.k*O.p-O.k*Pg.p;
  if(Math.abs(det)>1e-6){aP=((K-C.k)*O.p-O.k*(Pr-C.p))/det;aO=(Pg.k*(Pr-C.p)-(K-C.k)*Pg.p)/det}
  aP=cl(aP,.7,2);aO=O.k?cl((K-C.k-Pg.k*aP)/O.k,.6,2):1;if(Pg.k)aP=cl((K-C.k-O.k*aO)/Pg.k,.7,2);
- const raw=M.map(x=>x.T.i.map(([k,g])=>[k,g*(grp(k)==='C'?x.c:grp(k)==='P'?x.s*aP:x.s*aO)]));
+ const raw=M.map(x=>x.T.i.map(([k,g])=>[k,g*(grp(k)==='C'?x.c:x.fix?1:grp(k)==='P'?x.s*aP:x.s*aO)]));K+=FX.k;Pr+=FX.p;
  const meals=raw.map(a=>a.map(([k,g])=>[k,roundAmt(k,g)]));
  // תיקון עומס גליקמי אחרי העיגול: מורידים צעד מהרכיב שתורם הכי הרבה, עד שהארוחה מתחת לתקרה
  if(sugar)meals.forEach((a,i)=>{for(let n=0;n<400&&nut(a).gl>M[i].cap;n++){let b=-1,bg=0;a.forEach(([k,g],j)=>{const st=stepOf(k),x=nut([[k,g]]).gl;if(g>st&&x>bg){bg=x;b=j}});if(b<0)break;a[b][1]-=stepOf(a[b][0])}});
  // כיוונון עדין: מזיזים בכל פעם רכיב אחד בצעד אחד (או ארבעה), כל עוד זה מקרב ליעד הקלוריות והחלבון
  const cost=t=>((K-t.k)/12)**2+((Pr-t.p)/2.5)**2;let tot=total(meals),best=cost(tot);
  for(let it=0;it<400;it++){let mv=null;
-  for(let i=0;i<meals.length;i++)for(let j=0;j<meals[i].length;j++){const[k,g]=meals[i][j],st=stepOf(k),v=FOODS[k].v,r0=raw[i][j][1];
+  for(let i=0;i<meals.length;i++)if(!M[i].fix)for(let j=0;j<meals[i].length;j++){const[k,g]=meals[i][j],st=stepOf(k),v=FOODS[k].v,r0=raw[i][j][1];
    for(const d of[st,-st,4*st,-4*st]){const ng=g+d;if(ng<st||ng>Math.max(r0*2.2,r0+2*st)||ng<Math.min(r0*.45,r0-2*st))continue;
     if(v[0]>500&&ng>Math.max(r0*1.6,r0+10))continue;// שמן, טחינה ואגוזים: ממלאים איתם רק במידה
     if(d>0&&sugar&&gi(k)*Math.max(0,v[2]-v[4])>0){const a2=meals[i].map((x,jj)=>jj===j?[k,ng]:x);if(nut(a2).gl>M[i].cap)continue}
