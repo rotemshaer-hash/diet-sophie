@@ -282,6 +282,8 @@ const MEALS=[
  {id:'shd3',n:'ארוחת שישי: חלה, שניצל אפוי, תפוחי אדמה בתנור וכרוב',e:'🕯️',s:['d'],i:[['challah',40],['schnitzel',140],['potato',150],['oil',5],['matbucha',40],['cabbage',80]]},
  {id:'shd4',n:'ארוחת שישי: חלה, ג׳פילטע, עוף צלוי וירקות מבושלים',e:'🕯️',s:['d'],i:[['challah',40],['gefilte',70],['roastchick',120],['carrot',100],['zucchini',100]]},
  {id:'shd5',n:'ארוחת שישי צמחונית: חלה, אורז עם גרגירי חומוס, מטבוחה, חצילים וטחינה',e:'🕯️',s:['d'],i:[['challah',40],['chickpea',100],['rice',35],['tahini',12],['matbucha',40],['eggsal',50]]},
+ {id:'shaw1',n:'ארוחת שבת אצל משפחה או חברים: חלה, עוף או בשר, תוספת וסלטים',e:'👨‍👩‍👧',s:['d'],i:[['challah',40],['roastchick',150],['rice',40],['matbucha',40],['eggsal',50],['cucumber',100]]},
+ {id:'shaw2',n:'ארוחת שבת אצל משפחה או חברים: חלה, דג, תוספת וסלטים',e:'👨‍👩‍👧',s:['d'],i:[['challah',40],['chraime',180],['potato',120],['matbucha',40],['eggsal',50],['cucumber',100]]},
  {id:'shb1',n:'בוקר של שבת: חלה, ביצים קשות, מטבוחה, חצילים וגבינה לבנה',e:'☀️',s:['b'],i:[['challah',40],['egg',116],['matbucha',40],['eggsal',40],['white',60]]},
  {id:'shb2',n:'בוקר של שבת: שקשוקה עם חלה',e:'☀️',s:['b'],i:[['egg',116],['crushed',150],['pepper',60],['onion',40],['oil',5],['challah',40]]},
  {id:'shb3',n:'בוקר של שבת: חלה, חביתה וגבינה צהובה, ובצד עגבנייה או מלפפון',e:'☀️',s:['b'],i:[['challah',40],['egg',116],['gouda',30],['tomato',150],['oil',5]]},
@@ -415,10 +417,11 @@ const COOKED=new Set(['lentbowl','vlsoup','chcurry','schnitz','hodurice','cousch
 const PREP={fcer:2,fcersoy:2,corncot:3,speltav:5,yog0f:2,fbar:1,pbarm:1,pdr:1,humtoast:3,pbtoast:2,avtoast:4,lentbowl:35,tofusal:25,chsal:8,vlsoup:35,post9:5,lentsal:15,chcurry:30,tofuscr:10,humbf:3,oatpb:5,quinhum:3,post8:3,post6:3,post7:5,ricegg:2,quinegg:3,choco:1,chocyog:3,bakedap:10,frozban:2,dateal:1,schnitz:25,schnpita:20,hodurice:25,couschick:30,cornsal:5,sabich:25,labtoast:5,mozsal:10,omcauli:20,grkbowl:3,grkapple:3,grkveg:5,eggsgo:2,shak:15,omelet:10,toast:10,eggav:5,omveg:10,chickrice:25,kofta:35,pargit:35,bolo:30,greek:10,wrap:15,israeli:5,cottuna:5,chickpasta:20,pastatuna:15,ricebeef:25,sandtuna:5,sandturk:5,chicksal:15,toastch:5,eggtoast:5,tunatoast:5,yogbowl:3,post2:3,post3:3,post4:5,post5:10};
 // ארוחות שקונים מוכנות בעבודה: הכמויות הן הערכה, והן לא נכנסות לרשימת הקניות
 const BUY=new Set(['buyfal','buyhumv','buyhum','buyfeta','buyshak','buyquin','buypoke','buyschn','buychick','buytuna','buyegg','buysand','buygrill','buyrice','buyshaw']);
+const AWAYTIP='אצל מישהו אחר: חצי צלחת סלטים, חלבון בגודל כף יד, תוספת אחת, ופרוסת חלה אחת. הכמויות כאן הן הערכה.';
 const BUYTIP='איך לבחור: חלבון בגודל כף יד (עוף, טונה או ביצים), הרבה ירקות, רוטב בצד (כף שמן זית או טחינה), ופחמימה אחת קטנה. בלי קרוטונים, בלי רוטב מתוק, ובלי שתייה ממותקת.';
 
 // מתוק עם מעט סוכר: לשימוש בכפתור "בא לי משהו מתוק"
-const SHABD=new Set(['shd1','shd2','shd3','shd4','shd5']),SHABB=new Set(['shb1','shb2','shb3','shb4','shb5']),SHABL=new Set(['shl1','shl2','shl3','shl4']),SHABT=new Set(['tshab1','tshab2','tshab3']);
+const SHABA=new Set(['shaw1','shaw2']),SHABD=new Set(['shd1','shd2','shd3','shd4','shd5']),SHABB=new Set(['shb1','shb2','shb3','shb4','shb5']),SHABL=new Set(['shl1','shl2','shl3','shl4']),SHABT=new Set(['tshab1','tshab2','tshab3']);
 const TREAT=new Set(['tshab1','tshab2','tshab3','tcrois','tcook','tbisc','tcake','tchees','tbrown','tice','trug','tbar','tmilkc','thalva','twaff','tdark']);
 const SWEET=new Set(['choco','chocyog','bakedap','frozban','dateal','grkbowl','grkapple','yogbowl','yogfruit','ppud','pearnuts','post3','yogapple','apple']);
 // אוכל בחוץ: מה הכי כדאי להזמין. הקלוריות והחלבון הם הערכה למנה רגילה בישראל
