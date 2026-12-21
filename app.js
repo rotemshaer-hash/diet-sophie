@@ -1,4 +1,4 @@
-const VER='21.12-6';
+const VER='21.12-7';
 'use strict';
 // ===== עזרים =====
 const $=id=>document.getElementById(id);
@@ -350,7 +350,7 @@ const inTxt=m=>m<=0?'עכשיו':m<60?`בעוד ${m} דק׳`:`בעוד ${Math.fl
 // הדבר הבא: פעולה אחת ברורה
 function nextCard(d,ev){const n=nowM(),act1=e=>(e.k==='meal'||e.k==='work')&&!e.done,x=ev.find(e=>act1(e)&&e.t>=n-150)||ev.find(e=>e.t>=n),late=ev.filter(e=>e.k==='meal'&&!e.done&&e.t<n-150);
  if(!x)return `<div class="card next"><div class="eyebrow">היום הסתיים</div><div class="nt">לילה טוב 🌙</div><div class="small muted">מחר בבוקר מחכה כאן סדר יום חדש.</div></div>`;
- let act='';if(x.k==='meal')act=`<div class="grid2" style="margin-top:12px"><button class="btn pri" onclick="toggleEat('${d}',${x.i})">✓ אכלתי</button><button class="btn" onclick="altSheet('${d}',${x.i})">🔄 החלף ארוחה</button></div><button class="btn full sm" style="margin-top:8px" onclick="plateSheet()">📸 אכלתי משהו אחר</button>`;
+ let act='';if(x.k==='meal')act=`<button class="btn pri full" style="margin-top:12px" onclick="toggleEat('${d}',${x.i})">✓ אכלתי</button><button class="swapx" onclick="altSheet('${d}',${x.i})">🔄 החלף ארוחה</button><button class="btn full sm" style="margin-top:8px" onclick="plateSheet()">📸 אכלתי משהו אחר</button>`;
  else if(x.k==='work')act=`<button class="btn pri full" style="margin-top:12px" onclick="workoutSheet()">✓ סיימתי, לרשום את האימון</button>`;
  return `<div class="card next"><div class="row"><span class="eyebrow grow">הדבר הבא${x.lab?' · '+x.lab:''}</span><span class="pill">${ENG.M2T(x.t)} · ${x.t<n-20?'מחכה לסימון':inTxt(x.t-n)}</span></div>
  <div class="row" style="margin-top:8px;align-items:flex-start"><span class="nem">${x.e}</span><div class="grow"><div class="nt">${x.h}</div>${x.kc?`<div class="small muted tnum">${x.kc} קל׳ · ${x.pr} ג׳ חלבון</div>`:''}${x.s?`<div class="small muted">${x.s}</div>`:''}</div></div>${act}
@@ -358,7 +358,7 @@ function nextCard(d,ev){const n=nowM(),act1=e=>(e.k==='meal'||e.k==='work')&&!e.
 function dayCard(d,day,ev){const R=dplan(d),sg=sugarIssue(),lv=levo(),p=P(),n=d===TODAY()?nowM():-1;ev=ev||dayEvents(d,day);let h=`<div class="card"><h2>סדר היום</h2><div class="tl">`,put=n<0;
  const nowEl=()=>`<div class="nowl"><span>עכשיו ${ENG.M2T(n)}</span></div>`;
  ev.forEach(e=>{if(!put&&e.t>n){h+=nowEl();put=true}
-  h+=`<div class="ev${n>=0&&e.t<=n&&!(e.k==='meal'&&!e.done)?' past':''}${e.done?' ok':''}"><time>${ENG.M2T(e.t)}</time><i>${e.e}</i><div class="grow"><b>${e.h}</b>${e.s?`<span>${e.s}</span>`:''}${e.k==='meal'&&!e.done?`<button class="swapb" onclick="altSheet('${d}',${e.i})">🔄 החלף ארוחה</button>`:''}</div>${e.k==='meal'?`<button class="done" aria-pressed="${!!e.done}" onclick="toggleEat('${d}',${e.i})" aria-label="אכלתי">✓</button>`:''}</div>`});
+  h+=`<div class="ev${n>=0&&e.t<=n&&!(e.k==='meal'&&!e.done)?' past':''}${e.done?' ok':''}"><time>${ENG.M2T(e.t)}</time><i>${e.e}</i><div class="grow"><b>${e.h}</b>${e.s?`<span>${e.s}</span>`:''}${e.k==='meal'&&!e.done?`<button class="swapx" onclick="altSheet('${d}',${e.i})">🔄 החלף ארוחה</button>`:''}</div>${e.k==='meal'?`<button class="done" aria-pressed="${!!e.done}" onclick="toggleEat('${d}',${e.i})" aria-label="אכלתי">✓</button>`:''}</div>`});
  if(!put)h+=nowEl();h+='</div>';
  if((p.work||'desk')==='desk'||p.work==='mix')h+=`<div class="note small"><b>🪑 בעבודה: לקום כל חצי שעה ל-2-3 דקות הליכה</b>${sg?'הפסקות הליכה קצרות מורידות את הסוכר אחרי האוכל יותר מעמידה במקום.':'ישיבה רצופה מורידה את השריפה היומית.'}</div>`;
  if(R.W.some(w=>w.s==null))h+=`<p class="tiny">לאימון של היום אין שעה. אפשר להוסיף שעה באימונים הקבועים (מסך "אני"), ואז הארוחות יסתדרו סביבו.</p>`;
@@ -421,7 +421,7 @@ const noteEl=n=>`<div class="note${n.md?' medn':''}"><b>${esc(n.h)}</b>${esc(n.t
 function mealRow(day,m,i,check){const M=mealById(m.id);if(!M)return'';const N=ENG.nut(m.a),n={k:r(N.k),p:r(N.p)},key=day.date+'#'+i,done=ME.log.some(x=>x.pk===key),sg=sugarIssue();
  return `<div class="meal"><div class="em">${M.e}</div><div class="grow"><div class="slot">${(t=>t.t!=null?ENG.M2T(t.t)+' · ':'')(mealTime(day,m))}${SLOT[m.slot]}${kTag(M)}${mealTime(day,m).post?' · אחרי האימון':''}${m.left?' · ♻️ מהסיר של אתמול':BUY.has(M.id)?' · 🛍️ קונים בעבודה':PREP[M.id]?` · ⏱ ${PREP[M.id]} דק׳`:''}</div><div class="t">${esc(M.n)}</div>
  <div class="k">${n.k} קל׳ · ${n.p} ג׳ חלבון · ${r(N.c)} ג׳ פחמימה${sg?` · <span style="color:${N.gl<(ENG.MAIN.has(m.slot)?20:12)?'var(--ok)':'var(--warn)'}">עומס סוכר ${glTxt(N.gl,ENG.MAIN.has(m.slot))}</span>`:''}</div><div class="ing">${m.a.map(([k,g])=>`${amountTxt(k,g)} ${esc(FOODS[k].n.replace(/ \(.*\)/,''))}${cookedTxt(k,g)}`).join(' · ')}</div>
- ${BUY.has(M.id)?`<div class="tiny" style="margin-top:4px">${BUYTIP} הכמויות כאן הן הערכה.</div>`:''}${done||inTrip(day.date)?'':(A=>A.length?`<div class="alts"><span class="tiny">או ${A.length===1?'אפשרות נוספת':`עוד ${A.length} אפשרויות`} (כבר מחושבות ליעד של היום):</span>${A.map(o=>{const X=mealById(o.id);return `<button onclick="pickAlt('${day.date}',${i},'${o.id}')"><span>${X.e}</span><b>${esc(X.n)}</b><em class="tnum">${r(o.N.k)} קל׳ · ${r(o.N.p)} ג׳ חלבון</em></button>`}).join('')}<button class="more" onclick="altSheet('${day.date}',${i})">🔄 החלף ארוחה: כל האפשרויות</button></div>`:'')(altsFor(day.date,i,3))}</div>
+ ${BUY.has(M.id)?`<div class="tiny" style="margin-top:4px">${BUYTIP} הכמויות כאן הן הערכה.</div>`:''}${done||inTrip(day.date)?'':(A=>A.length?`<div class="alts"><span class="tiny">או ${A.length===1?'אפשרות נוספת':`עוד ${A.length} אפשרויות`} (כבר מחושבות ליעד של היום):</span>${A.map(o=>{const X=mealById(o.id);return `<button onclick="pickAlt('${day.date}',${i},'${o.id}')"><span>${X.e}</span><b>${esc(X.n)}</b><em class="tnum">${r(o.N.k)} קל׳ · ${r(o.N.p)} ג׳ חלבון</em></button>`}).join('')}<button class="more swapx" onclick="altSheet('${day.date}',${i})">🔄 החלף ארוחה: כל האפשרויות</button></div>`:'')(altsFor(day.date,i,3))}</div>
  ${check?`<button class="done" aria-pressed="${done}" onclick="toggleEat('${day.date}',${i})" aria-label="אכלתי">✓</button>`:''}</div>`}
 function toggleEat(d,i){const key=d+'#'+i,ex=ME.log.find(x=>x.pk===key);if(ex)ME.log=ME.log.filter(x=>x!==ex);else{const day=ME.plan.days.find(x=>x.date===d),m=day.meals[i],M=mealById(m.id),N=ENG.nut(m.a),n={k:r(N.k),p:r(N.p)};
  ME.log.push({id:'l'+Date.now(),pk:key,mid:M.id,date:d,at:Date.now(),name:M.n,k:n.k,p:n.p,src:'plan'})}save();render()}
