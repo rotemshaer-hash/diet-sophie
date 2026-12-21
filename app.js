@@ -1,4 +1,4 @@
-const VER='22.12-2';
+const VER='22.12-3';
 'use strict';
 // ===== עזרים =====
 const $=id=>document.getElementById(id);
@@ -327,16 +327,20 @@ $('fab').onclick=()=>plateSheet();
 function render(){DPC={};syncCustom();const p=P();$('hAv').textContent=(p.name||'?').trim()[0]||'?';
  const d=new Date();$('hSub').textContent=`${p.name?p.name+' · ':''}יום ${DFULL[d.getDay()]}, ${d.getDate()}.${d.getMonth()+1}`;
  $('fab').classList.toggle('hide',TAB==='profile');
+ document.querySelector('#tabs [data-t=profile]')?.classList.toggle('need',!bmr(p));
  if(!bmr(p)&&TAB!=='profile'){$('view').innerHTML=welcome();return}
  buildWeek();treatSync();kosherFix();({today:vToday,menu:vMenu,shop:vShop,metrics:vMetrics,profile:vProfile})[TAB]()}
 const phU=(c,w,h)=>PHOTO[c]?`https://images.unsplash.com/${PHOTO[c].id}?w=${w}&h=${h}&fit=crop&q=72&auto=format`:'';
-function welcome(){const f=(c,h,t)=>`<div class="wrow"><img src="${phU(c,160,160)}" alt="" loading="lazy"><div><b>${h}</b><div class="small muted">${t}</div></div></div>`;
+function welcome(){const f=(c,ic,h,t)=>`<div class="wrow"><img src="${phU(c,160,160)}" alt="" loading="lazy"><div><b>${ic} ${h}</b><div class="small muted">${t}</div></div></div>`;
  return `<section class="wel"><img class="welbg" src="${phU('welcome',900,1100)}" alt="" onerror="this.remove()"><div class="welx">
- <div class="weltag">תפריט אישי · ${hello()}</div><h1>אוכל שאתם באמת אוהבים.<br>בכמויות שמביאות תוצאה.</h1>
- <p>בוחרים את המנות שאתם מכינים, והאפליקציה מחשבת כמה לאכול מכל אחת כדי להגיע ליעד.</p>
- <button class="btn pri full" onclick="go('profile')">מתחילים: פרופיל אישי בשתי דקות</button></div></section>
- <div class="card">${f('hummus_plate','בוחרים מנות שאוהבים','❤️ על כל מנה. התפריט נבנה רק ממה שבחרתם, עם אפשרות "אחר" למנות שלכם.')}
- ${f('fridge','קניות ומה שיש במקרר','רשימת קניות לשבוע, ומנה ממה שכבר בבית.')}${f('restaurant','גם כשאוכלים בחוץ','מה להזמין במסעדה, ואיך היום מתאזן אחר כך.')}</div>`}
+ <div class="weltag">${hello()}</div><h1>דיאטה שנבנית<br>רק בשבילך</h1>
+ <p class="welsub">לפי הגוף שלך, בדיקות הדם שלך והאוכל שאתה אוהב</p>
+ <button class="btn welgo full" onclick="go('profile')">✨ בונים את הפרופיל האישי שלי <span aria-hidden="true">←</span></button>
+ <div class="welmd">⚕️ לא מחליף רופא או דיאטנית</div></div></section>
+ <div class="card">${f('labneh','🩺','לפי המדדים הרפואיים שלך','סוכר, כולסטרול, בלוטת התריס, תרופות ואלרגיות')}
+ ${f('hummus_plate','❤️','מהאוכל שאתה אוהב','אתה בוחר את המנות, ואנחנו מחשבים כמה לאכול מכל אחת')}
+ ${f('fruit','🎯','מותאם לכל אחד','גיל, משקל, אימונים, שעות עבודה, כשרות, צמחוני וללא גלוטן')}
+ <div class="welall">הכל במקום אחד: פרופיל אישי, מדדים רפואיים ותפריט מהאוכל שאתה אוהב</div></div>`}
 
 // ===== גיליון תחתון =====
 const sheet=$('sheet');
