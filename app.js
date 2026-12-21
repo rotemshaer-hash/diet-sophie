@@ -1,6 +1,6 @@
-const VER='22.12-8';
-// צילום ו-AI כבויים לבינתיים: הקוד נשאר, רק לא מוצג. מדליקים ב-CAM=true
-const CAM=false;
+const VER='22.12-9';
+// הצילום מופיע רק כשהשרת מוכן (או כשיש מפתח אישי בטלפון)
+let CAM=false;try{CAM=localStorage.getItem('diet-aip')==='1'||!!(localStorage.getItem('sc2-ai')||localStorage.getItem('diet-gem'))}catch(e){}
 'use strict';
 // ===== עזרים =====
 const $=id=>document.getElementById(id);
@@ -16,6 +16,7 @@ const DN=['א׳','ב׳','ג׳','ד׳','ה׳','ו׳','ש׳'],DFULL=['ראשון',
 const fmtD=s=>{const d=new Date(s+'T12:00');return `${d.getDate()}.${d.getMonth()+1}`};
 const nis=x=>'₪'+(+x).toFixed(2).replace(/\.00$/,'');
 const MD='<span class="md">⚕️ לבדוק מול רופא / דיאטנית</span>';
+function errH(e){return e&&e.lim?`📸 <b>${esc(e.message)}</b> אפשר להוסיף ידנית ✍️, ומחר מתחילים מחדש.<button class="btn pri full" style="margin-top:8px" onclick="manualSheet()">✍️ הוסף ידנית</button>`:'⚠️ '+esc(e&&e.message||'')}
 function toast(t){const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.append(e);setTimeout(()=>e.remove(),2600)}
 let seed=1;const rnd=()=>{seed=(seed*16807)%2147483647;return(seed-1)/2147483646};
 const hash=s=>[...s].reduce((a,c)=>(a*31+c.charCodeAt(0))%2147483647,7)||1;
@@ -261,16 +262,19 @@ const gemParts=(content,schema)=>content.map(c=>c.type==='image'?{inline_data:{m
 const AIP0='https://tourmaline-cactus-232373.netlify.app/ai';
 let AIP='';try{if(localStorage.getItem('diet-aip')==='1')AIP=AIP0}catch(e){}
 // בודקים פעם בטעינה אם השרת כבר באוויר. עד אז האפליקציה עובדת כרגיל עם מפתח אישי
-if(CAM)fetch(AIP0,{method:'OPTIONS'}).then(r=>{const on=r.status===204;try{localStorage.setItem('diet-aip',on?'1':'0')}catch(e){}if(on!==!!AIP){AIP=on?AIP0:'';if(typeof TAB!=='undefined'&&TAB==='profile')render()}}).catch(()=>{});
+const DEV=()=>{try{let d=localStorage.getItem('diet-dev');if(!d){d=Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join('');localStorage.setItem('diet-dev',d)}return d}catch(e){return'nodev'}};
+let AIKIND='photo';
+fetch(AIP0,{method:'POST',headers:{'content-type':'application/json','x-diet-dev':DEV()},body:'{"ping":1}'}).then(r=>{if(r.status!==200&&r.status!==503)return;const on=r.status===200;try{localStorage.setItem('diet-aip',on?'1':'0')}catch(e){}AIP=on?AIP0:'';const c=on||!!KEY();if(c!==CAM){CAM=c;if(typeof render==='function')try{render()}catch(e){}}}).catch(()=>{});
 const PASS=()=>{try{return(localStorage.getItem('diet-pass')||'').trim()}catch(e){return''}};
-const aiReady=()=>!!KEY()||!!(AIP&&PASS());
-async function proxyCall(body){let r;try{r=await fetch(AIP,{method:'POST',headers:{'content-type':'application/json','x-diet-pass':PASS()},body:JSON.stringify(body)})}catch(e){throw new Error('אין חיבור לאינטרנט.')}
+const aiReady=()=>!!KEY()||!!AIP;
+async function proxyCall(body){let r;try{r=await fetch(AIP,{method:'POST',headers:{'content-type':'application/json','x-diet-dev':DEV()},body:JSON.stringify(body)})}catch(e){throw new Error('אין חיבור לאינטרנט.')}
  let j={};try{j=await r.json()}catch(e){}
+ if(r.status===429&&(j.error==='dev_limit'||j.error==='cap')){const e=new Error(j.error==='cap'?'הגענו לתקרת הצילומים של היום.':'השתמשת ב-2 הצילומים של היום.');e.lim=1;throw e}
  if(!r.ok)throw new Error(j.message||(r.status===401?'קוד הגישה שגוי.':r.status===429?'יותר מדי בקשות. נסה שוב בעוד דקה.':r.status===413?'התמונה גדולה מדי. נסה לצלם שוב.':'שגיאה בשרת ה-AI ('+r.status+').'));return j}
-async function viaProxy(content,schema,system){const j=await proxyCall({system,parts:gemParts(content,schema)});if(!j.text)throw new Error('ה-AI לא החזיר תשובה לתמונה הזו. נסה תמונה אחרת.');return aiJSON(j.text)}
+async function viaProxy(content,schema,system){const kind=AIKIND;AIKIND='photo';const j=await proxyCall({system,kind,parts:gemParts(content,schema)});if(kind!=='labs'&&j.left!=null)toast(j.left>1?`📸 נשארו לך עוד ${j.left} צילומים היום`:j.left===1?'📸 נשאר לך עוד צילום 1 היום':'📸 זה היה הצילום האחרון להיום');if(!j.text)throw new Error('ה-AI לא החזיר תשובה לתמונה הזו. נסה תמונה אחרת.');return aiJSON(j.text)}
 async function setPass(v){if(admLocked()){admNo();return}v=(v||'').trim();try{v?localStorage.setItem('diet-pass',v):localStorage.removeItem('diet-pass')}catch(e){}savedMark();const m=$('pMsg');if(!m)return;if(!v){m.textContent='';return}m.textContent='בודק…';
  try{await proxyCall({ping:1});m.textContent='✓ הקוד נכון. צילום צלחת, בדיקות ותוויות עובדים בלי מפתח.'}catch(e){m.textContent='⚠️ '+e.message}}
-async function claude(content,schema,system){const k=KEY();if(!k&&AIP&&PASS())return viaProxy(content,schema,system);if(!k)throw new Error(AIP?'צריך קוד גישה ל-AI. מכניסים אותו במסך "אני", בהגדרות.':'צריך מפתח AI (Claude או Gemini). מכניסים אותו במסך "אני", בהגדרות.');
+async function claude(content,schema,system){const k=KEY();if(!k&&AIP)return viaProxy(content,schema,system);AIKIND='photo';if(!k)throw new Error('הצילום עוד לא זמין. אפשר להוסיף ידנית.');
  if(isGem(k))return gemini(k,content,schema,system);
  SDK=SDK||(await import('https://esm.sh/@anthropic-ai/sdk')).default;
  const client=new SDK({apiKey:k,dangerouslyAllowBrowser:true});
@@ -513,7 +517,7 @@ async function watchGo(file){const o=$('watchOut');o.innerHTML='<p><span class="
   const pace=(x.pace.match(/(\d+)['׳:](\d+)/)||[]);const pm=pace[1]?+pace[1]+pace[2]/60:(x.km?x.minutes/x.km:0);
   const int=PACE[x.type]&&pm?(pm>=PACE[x.type][0]-.3?0:pm>=PACE[x.type][1]-.3?1:2):1;
   const w={type:x.type,int,min:r(x.minutes,1),km:x.km||0,kcal:x.active_kcal||0,total:x.total_kcal||0,date:/^\d{4}-\d\d-\d\d$/.test(x.date)?x.date:TODAY(),at:x.start?new Date((x.date||TODAY())+'T'+x.start).getTime():Date.now(),id:'w'+Date.now()};
-  ME.workouts.push(w);refit();save();closeSheet();render();toast(`נשמר: ${wName(w)} ${w.km?w.km+' ק"מ, ':''}${w.kcal} קל׳ פעילות`)}catch(e){o.innerHTML=`<div class="note">⚠️ ${esc(e.message)}</div>`}}
+  ME.workouts.push(w);refit();save();closeSheet();render();toast(`נשמר: ${wName(w)} ${w.km?w.km+' ק"מ, ':''}${w.kcal} קל׳ פעילות`)}catch(e){o.innerHTML=`<div class="note">${errH(e)}</div>`}}
 function saveWS(){const w={type:WS.type,int:WS.int,min:WS.km?0:WS.min,km:WS.km||0,...(WS.type==='other'&&WS.name.trim()?{name:WS.name.trim()}:{})};
  if(WS.mode==='sched'){if(!WS.days.length){toast('בחר לפחות יום אחד');return}P().sched.push({...w,days:WS.days,t:WS.t||''})}
  else{const d=TODAY();ME.workouts.push({...w,date:d,at:Date.now()-ENG.wMin(w)*6e4,id:'w'+Date.now()})}
@@ -528,7 +532,7 @@ function plateSheet(){openSheet(`<h2>📸 צילום צלחת</h2><p class="mute
  <div class="grid2"><button class="btn pri" onclick="pickPhoto(plateGo)">📷 מצלמה</button><button class="btn" onclick="pickPhoto(plateGo,1)">🖼️ מהגלריה</button></div><div id="plateOut"></div>`)}
 async function plateGo(file){const o=$('plateOut');o.innerHTML='<p><span class="spin"></span> ה-AI מסתכל על הצלחת…</p>';
  try{const d=await shrink(file);const res=await claude([img(d),{type:'text',text:'זו צלחת אוכל. זהה כל רכיב, הערך את המשקל בגרם לפי גודל הצלחת והכלים, וחשב קלוריות וחלבון לכל רכיב. כולל שמן ורטבים שנראים. שמות בעברית, קצרים. note: משפט אחד על ההערכה (למשל מה קשה לראות).'}],PLATE,'אתה דיאטן קליני שמעריך ארוחות מתמונה. מדויק ושמרני, לא מנחש רכיבים שלא רואים.');
-  plateRes=res;drawPlate()}catch(e){o.innerHTML=`<div class="note">⚠️ ${esc(e.message)}</div>`}}
+  plateRes=res;drawPlate()}catch(e){o.innerHTML=`<div class="note">${errH(e)}</div>`}}
 function drawPlate(){const R=plateRes,o=$('plateOut');const K=R.items.reduce((a,x)=>a+x.kcal,0),Pr=R.items.reduce((a,x)=>a+x.protein,0);
  o.innerHTML=`<div class="card" style="text-align:center"><div class="bignum">${r(K)}</div><div class="muted">קלוריות · ${r(Pr)} ג׳ חלבון</div></div>
  ${R.items.map((x,i)=>`<div class="kv"><span>${esc(x.name)} <span class="tiny">~${r(x.grams)} ג׳</span></span><span><input class="in" style="width:80px;min-height:36px;padding:4px 8px" type="number" value="${r(x.kcal)}" onchange="plateRes.items[${i}].kcal=+this.value;drawPlate()"> קל׳</span></div>`).join('')}
@@ -659,7 +663,7 @@ async function labelGo(file){const o=$('lblOut');o.innerHTML='<p><span class="sp
  try{const d=await shrink(file,1600);const x=await claude([img(d),{type:'text',text:'קרא את טבלת הערכים התזונתיים ל-100 גרם (או 100 מ"ל). name: שם המוצר אם רואים, אחרת סוג המוצר. sodium במיליגרם. ערך שלא מופיע = 0.'}],LABEL,'אתה קורא תוויות מזון במדויק.');
   const S=score([x.kcal,x.protein,x.carbs,x.fat,x.fiber,x.sugar,x.sodium,x.satfat],x.sugar>20?['gi']:[],x.name);
   o.innerHTML=`<div class="card"><div class="row">${scoreEl(S.s)}<div class="grow"><b>${esc(x.name)}</b><div class="small muted">${S.why.map(esc).join(' · ')||'מאוזן'}</div></div></div>
-  <div class="kv"><span>קלוריות</span><b>${x.kcal}</b></div><div class="kv"><span>חלבון</span><b>${x.protein} ג׳</b></div><div class="kv"><span>סוכר</span><b>${x.sugar} ג׳</b></div><div class="kv"><span>נתרן</span><b>${x.sodium} מ"ג</b></div></div>`}catch(e){o.innerHTML=`<div class="note">⚠️ ${esc(e.message)}</div>`}}
+  <div class="kv"><span>קלוריות</span><b>${x.kcal}</b></div><div class="kv"><span>חלבון</span><b>${x.protein} ג׳</b></div><div class="kv"><span>סוכר</span><b>${x.sugar} ג׳</b></div><div class="kv"><span>נתרן</span><b>${x.sodium} מ"ג</b></div></div>`}catch(e){o.innerHTML=`<div class="note">${errH(e)}</div>`}}
 
 // ===== מסך: מדדים =====
 function vMetrics(){let h=`<div class="seg" style="margin-top:10px"><button aria-pressed="${mtab==='labs'}" onclick="mtab='labs';render()">🩸 בדיקות</button><button aria-pressed="${mtab==='g'}" onclick="mtab='g';render()">📈 סוכר</button><button aria-pressed="${mtab==='w'}" onclick="mtab='w';render()">⚖️ משקל</button><button aria-pressed="${mtab==='n'}" onclick="mtab='n';render()">🩺 הערות</button></div>`;
@@ -697,8 +701,8 @@ const LABSCH={type:'object',additionalProperties:false,required:['date','tests']
 function labPhotoSheet(){openSheet(`<h2>📷 צילום בדיקות דם</h2><p class="muted">צלם כל עמוד בנפרד, ישר ובאור טוב. Claude יקרא את הערכים ואת טווחי הייחוס. לפני השמירה תוכל לבדוק אותם.</p><div class="grid2"><button class="btn pri" onclick="pickPhoto(labGo)">📷 מצלמה</button><button class="btn" onclick="pickPhoto(labGo,1)">🖼️ מהגלריה</button></div><div id="labOut"></div>`)}
 let labRes=null;
 async function labGo(file){const o=$('labOut');o.innerHTML='<p><span class="spin"></span> קורא את הבדיקות…</p>';
- try{const d=await shrink(file,2000);labRes=await claude([img(d),{type:'text',text:`קרא את כל תוצאות הבדיקות בעמוד. date: תאריך הבדיקה YYYY-MM-DD. לכל בדיקה: key אחד מהרשימה אם מתאים (${LABS.map(l=>l.k+'='+l.a[0]).join(', ')}), אחרת "other". name: שם הבדיקה כמו שכתוב. value: מספר. unit: היחידה. lo/hi: טווח הייחוס שמודפס (null אם אין). אם היחידה שונה מהיחידה הרגילה (${LABS.map(l=>l.k+':'+l.u).join(', ')}), המר את הערך ואת הטווח ליחידה הרגילה.`}],LABSCH,'אתה קורא דוחות מעבדה במדויק. לא ממציא ערכים.');
-  o.innerHTML=`<div class="card">${labRes.tests.map(t=>`<div class="kv"><span>${esc(t.name)}</span><b>${t.value} <span class="tiny">${esc(t.unit)}</span></b></div>`).join('')}</div><button class="btn pri full" onclick="labSave()">שמור ${labRes.tests.length} בדיקות</button>`}catch(e){o.innerHTML=`<div class="note">⚠️ ${esc(e.message)}</div>`}}
+ try{const d=await shrink(file,2000);AIKIND='labs';labRes=await claude([img(d),{type:'text',text:`קרא את כל תוצאות הבדיקות בעמוד. date: תאריך הבדיקה YYYY-MM-DD. לכל בדיקה: key אחד מהרשימה אם מתאים (${LABS.map(l=>l.k+'='+l.a[0]).join(', ')}), אחרת "other". name: שם הבדיקה כמו שכתוב. value: מספר. unit: היחידה. lo/hi: טווח הייחוס שמודפס (null אם אין). אם היחידה שונה מהיחידה הרגילה (${LABS.map(l=>l.k+':'+l.u).join(', ')}), המר את הערך ואת הטווח ליחידה הרגילה.`}],LABSCH,'אתה קורא דוחות מעבדה במדויק. לא ממציא ערכים.');
+  o.innerHTML=`<div class="card">${labRes.tests.map(t=>`<div class="kv"><span>${esc(t.name)}</span><b>${t.value} <span class="tiny">${esc(t.unit)}</span></b></div>`).join('')}</div><button class="btn pri full" onclick="labSave()">שמור ${labRes.tests.length} בדיקות</button>`}catch(e){o.innerHTML=`<div class="note">${errH(e)}</div>`}}
 function addLabs(date,tests){let t=ME.labs.find(x=>x.date===date);if(!t){t={date,tests:[]};ME.labs.push(t)}
  tests.forEach(n=>{const id=n.k||n.n;t.tests=t.tests.filter(x=>(x.k||x.n)!==id);t.tests.push(n)});save()}
 function labSave(){const R=labRes;addLabs(/^\d{4}-\d\d-\d\d$/.test(R.date)?R.date:TODAY(),R.tests.map(t=>({k:t.key!=='other'&&labDef(t.key)?t.key:undefined,n:t.name,v:t.value,u:t.unit,lo:t.lo??undefined,hi:t.hi??undefined})));
@@ -777,7 +781,7 @@ function menuSheet(){openSheet(`<h2>📖 תפריט מסעדה</h2><p class="mut
 async function menuGo(file){const o=$('menuOut');o.innerHTML='<p><span class="spin"></span> ה-AI קורא את התפריט…</p>';
  try{const d=await shrink(file,1800),T=targets(),E=eatenOn(TODAY()),p=P();
   const R=await claude([img(d),{type:'text',text:`זה תפריט של מסעדה. בחר 3 מנות שהכי מתאימות לאדם הזה, מהטובה ביותר. נשארו לו היום בערך ${Math.max(300,r(T.kcal-E.k))} קלוריות ו-${Math.max(20,r(T.protein-E.p))} גרם חלבון.${sugarIssue()?' יש לו בעיית סוכר: להעדיף חלבון וירקות, מעט פחמימה, בלי מנות מתוקות ובלי רטבים מתוקים.':''}${(p.allergy||[]).length?' אלרגיות: '+p.allergy.map(a=>ALLERGY[a]||a).join(', ')+'.':''}${(p.dislikes||[]).length?' לא אוכל: '+p.dislikes.join(', ')+'.':''} לכל מנה: name כמו בתפריט ובסוגריים תרגום לעברית, why משפט קצר בעברית, kcal ו-protein הערכה למנה, ask מה לבקש מהמלצר (למשל רוטב בצד), או ריק. avoid: עד 3 מנות מהתפריט שכדאי לוותר עליהן. tip: משפט אחד.`}],MENUS,'אתה דיאטן קליני שעוזר לבחור מנה במסעדה. בוחר רק מנות שכתובות בתפריט, ולא ממציא.');
-  o.innerHTML=R.picks.map((x,i)=>`<div class="note"><b>${i+1}. ${esc(x.name)}</b>${esc(x.why)}<div class="tiny">כ-${r(x.kcal)} קל׳ · ${r(x.protein)} ג׳ חלבון${x.ask?' · לבקש: '+esc(x.ask):''}</div><button class="btn sm" style="margin-top:6px" onclick="ME.log.push({id:'l'+Date.now(),date:TODAY(),at:Date.now(),name:this.dataset.n,k:${r(x.kcal)},p:${r(x.protein)},src:'photo'});save();closeSheet();go('today');toast('נוסף ליומן')" data-n="${esc(x.name)}">אכלתי את זה</button></div>`).join('')+(R.avoid.length?`<p class="small muted">עדיף לוותר: ${R.avoid.map(esc).join(', ')}</p>`:'')+`<p class="tiny">${esc(R.tip)} · הערכה בלבד, מנות במסעדה משתנות.</p>`}catch(e){o.innerHTML=`<div class="note">⚠️ ${esc(e.message)}</div>`}}
+  o.innerHTML=R.picks.map((x,i)=>`<div class="note"><b>${i+1}. ${esc(x.name)}</b>${esc(x.why)}<div class="tiny">כ-${r(x.kcal)} קל׳ · ${r(x.protein)} ג׳ חלבון${x.ask?' · לבקש: '+esc(x.ask):''}</div><button class="btn sm" style="margin-top:6px" onclick="ME.log.push({id:'l'+Date.now(),date:TODAY(),at:Date.now(),name:this.dataset.n,k:${r(x.kcal)},p:${r(x.protein)},src:'photo'});save();closeSheet();go('today');toast('נוסף ליומן')" data-n="${esc(x.name)}">אכלתי את זה</button></div>`).join('')+(R.avoid.length?`<p class="small muted">עדיף לוותר: ${R.avoid.map(esc).join(', ')}</p>`:'')+`<p class="tiny">${esc(R.tip)} · הערכה בלבד, מנות במסעדה משתנות.</p>`}catch(e){o.innerHTML=`<div class="note">${errH(e)}</div>`}}
 // ===== סדר היום: מתי כל דבר =====
 // ===== תוכנית הסוכר: מה באמת עובד, לפי מחקרים =====
 function sugarCard(){const p=P(),L=latest(),W=[...ME.weights].sort((a,b)=>a.date<b.date?-1:1),w0=W.length?W[0].kg:+p.w,w1=W.length?W[W.length-1].kg:+p.w;
@@ -854,7 +858,7 @@ function vProfile(){const p=P(),T=targets();const chips=(arr,opts,field)=>Object
  <h3>תרופות ותוספים</h3>${tagList('meds','שם התרופה + מינון')}
  ${medHits().length?`<p class="tiny">זוהו: ${medHits().map(m=>esc(m.n)).join(', ')}</p>`:''}</div>`;
  h+=`<div class="card"><h2>⚙️ הגדרות</h2>`;
- if(!CAM){}else if(admLocked())h+=`<div class="note"><b>🔒 נעול</b>${AIP?`<div class="small">קוד גישה ל-AI: ${PASS()?mask(PASS()):'לא הוזן'}</div>`:''}<div class="small">מפתח AI: ${KEY()?mask(KEY()):'לא הוזן'}</div><div class="tiny" style="margin-top:4px">המפתח, טעינת קבצים ומחיקת אנשים נעולים בטלפון הזה.</div><button class="btn sm" style="margin-top:8px" onclick="admSheet('open')">🔓 פתיחה עם קוד מנהל</button></div>`;
+ if(1){}else if(admLocked())h+=`<div class="note"><b>🔒 נעול</b>${AIP?`<div class="small">קוד גישה ל-AI: ${PASS()?mask(PASS()):'לא הוזן'}</div>`:''}<div class="small">מפתח AI: ${KEY()?mask(KEY()):'לא הוזן'}</div><div class="tiny" style="margin-top:4px">המפתח, טעינת קבצים ומחיקת אנשים נעולים בטלפון הזה.</div><button class="btn sm" style="margin-top:8px" onclick="admSheet('open')">🔓 פתיחה עם קוד מנהל</button></div>`;
  else if(CAM)h+=`${AIP?`<label class="f"><span>קוד גישה ל-AI (לצילום צלחת, בדיקות ותוויות). מקבלים אותו ממי שנתן לך את האפליקציה.</span><input class="in" id="pIn" value="${esc(PASS())}" onchange="setPass(this.value)" onpaste="setTimeout(()=>setPass(this.value),50)" autocomplete="off" autocapitalize="off"></label><p class="tiny" id="pMsg"></p><details class="more"><summary class="small muted">יש לי מפתח AI משלי</summary>`:''}<label class="f"><span>מפתח AI לצילום צלחת, בדיקות ותוויות: מפתח Claude (מתחיל ב-sk-ant-) או מפתח Gemini (מתחיל ב-AIza). נשמר רק בטלפון.</span><input class="in" type="password" id="kIn" value="${esc(KEY())}" placeholder="sk-ant-…" onchange="setKey(this.value)" onpaste="setTimeout(()=>setKey(this.value),50)" autocomplete="off"></label><p class="tiny" id="kMsg">${keyMsg(KEY())}</p>${AIP?'</details>':''}`;
  h+=`<div class="grid2"><button class="btn" onclick="exportData()">💾 גיבוי לקובץ</button><button class="btn" onclick="admLocked()?admNo():$('impFile').click()">${admLocked()?'🔒':'📂'} טעינת קובץ</button></div>
  <div class="note small" style="margin-top:10px"><b>🔒 נעילת מנהל</b>${!ADMH()?`קוד שרק את/ה יודע/ת נועל ${CAM?'את מפתח ה-AI, ':''}טעינת קבצים ומחיקת אנשים.<button class="btn sm full" style="margin-top:8px" onclick="admSheet('set')">לקבוע קוד מנהל</button>`:admLocked()?'פעילה. ההגדרות הרגישות נעולות.':`<span>פתוח עכשיו. ננעל לבד כשיוצאים מהמסך.</span><div class="grid2" style="margin-top:8px"><button class="btn sm" onclick="admLock()">🔒 לנעול עכשיו</button><button class="btn sm" onclick="admOff()">להסיר את הנעילה</button></div>`}</div>
@@ -937,7 +941,7 @@ const CGMSCH={type:'object',additionalProperties:false,required:['readings'],pro
 function cgmPhotoSheet(){openSheet(`<h2>📷 צילום מסך מהחיישן</h2><p class="muted">צלם מסך באפליקציית החיישן (הגרף או רשימת הקריאות). Claude יקרא את הערכים והשעות.</p><div class="grid2"><button class="btn pri" onclick="pickPhoto(cgmPhotoGo,1)">🖼️ מהגלריה</button><button class="btn" onclick="pickPhoto(cgmPhotoGo)">📷 מצלמה</button></div><div id="cgOut"></div>`)}
 async function cgmPhotoGo(file){const o=$('cgOut');o.innerHTML='<p><span class="spin"></span> קורא…</p>';
  try{const d=await shrink(file,1800);const res=await claude([img(d),{type:'text',text:`זה צילום מסך מאפליקציה של חיישן סוכר. החזר את הקריאות שאפשר לקרוא בבירור: time בפורמט YYYY-MM-DDTHH:MM (אם אין תאריך, השתמש ב-${TODAY()}), value ב-mg/dL (אם היחידה mmol/L, הכפל ב-18). מגרף: קרא ערך בערך כל 30 דקות, רק אם הקו ברור.`}],CGMSCH,'אתה קורא נתוני סוכר במדויק ולא ממציא ערכים.');
-  const L=res.readings.map(x=>[new Date(x.time).getTime(),x.value]).filter(x=>!isNaN(x[0]));addCgm(L);o.innerHTML=`<div class="note">✅ נוספו ${L.length} קריאות.</div>`;render()}catch(e){o.innerHTML=`<div class="note">⚠️ ${esc(e.message)}</div>`}}
+  const L=res.readings.map(x=>[new Date(x.time).getTime(),x.value]).filter(x=>!isNaN(x[0]));addCgm(L);o.innerHTML=`<div class="note">✅ נוספו ${L.length} קריאות.</div>`;render()}catch(e){o.innerHTML=`<div class="note">${errH(e)}</div>`}}
 
 go('today');
 

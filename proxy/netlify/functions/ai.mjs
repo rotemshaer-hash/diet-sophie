@@ -1,5 +1,5 @@
 // שרת מתווך ל"הדיאטה שלי": מקבל צילום מהאפליקציה, מוסיף את מפתח ה-Gemini השמור בהגדרות, ומחזיר את התשובה.
-// המפתח לא נמצא בקוד ולא בטלפון. הגנה: קוד גישה, מקור מורשה, ותקרת שימוש יומית.
+// המפתח לא נמצא בקוד ולא בטלפון. פתוח לכולם: 2 צילומים ביום לכל טלפון (בדיקות דם לא נספרות), תקרה יומית כללית, מקור מורשה.
 import { getStore } from "@netlify/blobs";
 
 const ORIGINS = ["https://rotemshaer-hash.github.io"];
@@ -11,40 +11,49 @@ const cors = (req) => {
   return {
     "access-control-allow-origin": ORIGINS.includes(o) ? o : ORIGINS[0],
     "access-control-allow-methods": "POST, OPTIONS",
-    "access-control-allow-headers": "content-type, x-diet-pass",
+    "access-control-allow-headers": "content-type, x-diet-dev",
     "access-control-max-age": "86400",
     vary: "origin",
   };
 };
 const out = (req, status, body) => Response.json(body, { status, headers: cors(req) });
-const same = (a, b) => { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
 
 export default async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(req) });
   if (req.method !== "POST") return out(req, 405, { error: "method" });
-  const key = Netlify.env.get("GEMINI_API_KEY"), pass = Netlify.env.get("DIET_PASS");
-  if (!key || !pass) return out(req, 503, { error: "setup", message: "השרת עוד לא הוגדר: חסר מפתח Gemini או קוד גישה." });
+  const key = Netlify.env.get("GEMINI_API_KEY");
+  if (!key) return out(req, 503, { error: "setup", message: "הצילום עוד לא הופעל בשרת." });
   const origin = req.headers.get("origin");
   if (origin && !ORIGINS.includes(origin)) return out(req, 403, { error: "origin" });
-  const got = (req.headers.get("x-diet-pass") || "").trim();
-  if (!got || !same(got, pass)) return out(req, 401, { error: "pass", message: "קוד הגישה שגוי." });
 
   let body; try { body = await req.json(); } catch { return out(req, 400, { error: "json" }); }
-  if (body.ping) return out(req, 200, { ok: true });
+  const dev = String(req.headers.get("x-diet-dev") || "").replace(/[^a-z0-9]/gi, "").slice(0, 40);
+  const ip = String(req.headers.get("x-nf-client-connection-ip") || "x").replace(/[^0-9a-f.:]/gi, "").slice(0, 45);
+  const per = +(Netlify.env.get("PER_DEV") || 2), perIp = +(Netlify.env.get("PER_IP") || 6);
+  const cap = +(Netlify.env.get("DAILY_CAP") || 40), labCap = +(Netlify.env.get("LAB_CAP") || 30);
+  const day = new Date(Date.now() + 2 * 3600e3).toISOString().slice(0, 10); // יום לפי שעון ישראל (בערך)
+  const store = getStore({ name: "diet-ai-usage", consistency: "strong" });
+  const n = async (k) => +(await store.get(k)) || 0;
+  const labs = body.kind === "labs";
+  const kD = `${day}/d/${dev || "none"}`, kI = `${day}/i/${ip}`, kG = `${day}/${labs ? "labs" : "all"}`;
+  const [uD, uI, uG] = await Promise.all([n(kD), n(kI), n(kG)]);
+  const left = Math.max(0, per - uD);
+  if (body.ping) return out(req, 200, { ok: true, left, per });
   const { system, parts } = body;
   if (!Array.isArray(parts) || !parts.length || parts.length > 8) return out(req, 400, { error: "parts" });
-
-  // תקרה יומית (מונה משוער, מספיק כדי לעצור שימוש חריג)
-  const cap = +(Netlify.env.get("DAILY_CAP") || 80), day = new Date().toISOString().slice(0, 10);
-  const store = getStore({ name: "diet-ai-usage", consistency: "strong" });
-  const used = +(await store.get(day)) || 0;
-  if (used >= cap) return out(req, 429, { error: "cap", message: "הגענו לתקרת השימוש היומית ב-AI. מחר זה יתאפס." });
-  await store.set(day, String(used + 1));
+  if (labs) {
+    if (uG >= labCap) return out(req, 429, { error: "cap", message: "הגענו לתקרה היומית לקריאת בדיקות. אפשר להזין ידנית, ומחר זה מתאפס." });
+  } else {
+    if (!dev) return out(req, 400, { error: "dev" });
+    if (uD >= per || uI >= perIp) return out(req, 429, { error: "dev_limit", left: 0, per, message: `השתמשת ב-${per} הצילומים של היום. אפשר להוסיף ידנית, ומחר מתחילים מחדש.` });
+    if (uG >= cap) return out(req, 429, { error: "cap", message: "הגענו לתקרת הצילומים היומית. אפשר להוסיף ידנית, ומחר זה מתאפס." });
+  }
+  await Promise.all(labs ? [store.set(kG, String(uG + 1))] : [store.set(kD, String(uD + 1)), store.set(kI, String(uI + 1)), store.set(kG, String(uG + 1))]);
 
   const payload = JSON.stringify({
     system_instruction: { parts: [{ text: String(system || "").slice(0, 8000) }] },
     contents: [{ role: "user", parts }],
-    generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 8000 },
+    generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 8000, thinkingConfig: { thinkingBudget: 0 } },
   });
   let last = { status: 502, message: "" };
   for (const model of MODELS) {
@@ -54,12 +63,14 @@ export default async (req) => {
     if (r.ok) {
       const j = await r.json(), cd = (j.candidates || [])[0];
       const text = cd && cd.content ? (cd.content.parts || []).map((p) => p.text || "").join("") : "";
-      return out(req, 200, { text });
+      return out(req, 200, { text, left: labs ? left : Math.max(0, left - 1), per });
     }
     let m = ""; try { m = (await r.json()).error.message || ""; } catch {}
     last = { status: r.status, message: m.slice(0, 160) };
     if (r.status !== 404) break; // 404 = הדגם לא קיים למפתח הזה, מנסים את הבא
   }
+  // נכשל: מחזירים את הצילום למונה
+  try { await Promise.all(labs ? [store.set(kG, String(uG))] : [store.set(kD, String(uD)), store.set(kI, String(uI)), store.set(kG, String(uG))]); } catch {}
   const st = last.status === 429 ? 429 : last.status === 401 || last.status === 403 || /API key/i.test(last.message) ? 503 : 502;
   return out(req, st, { error: st === 429 ? "quota" : st === 503 ? "key" : "upstream", message: st === 429 ? "מכסת ה-Gemini נגמרה לרגע. נסה שוב בעוד דקה." : st === 503 ? "מפתח ה-Gemini שבשרת לא תקין." : "שגיאה מ-Gemini: " + last.message });
 };
