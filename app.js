@@ -1,4 +1,4 @@
-const VER='22.12-13';
+const VER='22.12-14';
 // הצילום מופיע רק כשהשרת מוכן (או כשיש מפתח אישי בטלפון)
 let CAM=false;try{CAM=localStorage.getItem('diet-aip')==='1'||!!(localStorage.getItem('sc2-ai')||localStorage.getItem('diet-gem'))}catch(e){}
 'use strict';
@@ -623,7 +623,9 @@ function pkgLines(L){return L.map(x=>{const f=FOODS[x.k],p=CART?cartMatch(f.q):n
  if(CART)CART.chains.forEach((c,i)=>{if(!c.ok)return;let b=null;cartCands(x.k).forEach(pr=>{const v=pr[4][i];if(!v)return;const qq=pkgQty(x.k,x.g,pr),t=v*qq;if(!b||t<b.t)b={p:pr,q:qq,v,t}});if(b)by[i]=b});
  return{...x,p,q,by}})}
 function pkgPrices(R){if(!CART)return[];const out=[];CART.chains.forEach((c,i)=>{if(!c.ok)return;let t=0,miss=[];R.forEach(r=>{const b=r.by[i];if(b)t+=b.t;else miss.push(FOODS[r.k].n)});out.push({i,n:c.n,u:c.u&&!/google\./.test(c.u)?c.u:'',t,miss})});
- return out.filter(x=>x.miss.length<=Math.max(1,Math.round(R.length*.06))).sort((a,b)=>a.miss.length-b.miss.length||a.t-b.t)}
+ const srt=(a,b)=>a.miss.length-b.miss.length||a.t-b.t,full=out.filter(x=>x.miss.length<=Math.max(1,Math.round(R.length*.06))).sort(srt);
+ // אף רשת לא מכסה הכל: מציגים בכל זאת את הרשתות שמכסות הכי הרבה, עם מה שחסר בכל אחת
+ if(full.length)return full;const part=out.filter(x=>x.miss.length<=R.length*.4).sort(srt);part.partial=1;return part}
 const unitTxt=r=>r.p?(r.p[3]?(r.q<1?`${Math.round(r.q*1000)} ג׳`:`${+r.q.toFixed(1)} ק"ג`):`${r.q} יח׳`):amountTxt(r.k,r.g);
 function vShop(){const w=pkgWin(),all=weekList(w).filter(x=>FOODS[x.k].q),L=all.filter(x=>!pantry().includes(x.k)),H=all.filter(x=>pantry().includes(x.k)),R=pkgLines(L),C=pkgPrices(R);
  const sel=C.find(x=>x.i===P().chain)||C[0];const wdN=DFULL[shopDay()];
@@ -632,11 +634,11 @@ function vShop(){const w=pkgWin(),all=weekList(w).filter(x=>FOODS[x.k].q),L=all.
  h+=`<div class="card"><h2>📦 החבילה השבועית לסופר</h2><p class="small"><b>${DFULL[wd(w.from)]} ${fmtD(w.from)} עד ${DFULL[wd(w.to)]} ${fmtD(w.to)}</b> · ${L.length} מוצרים · כל מה שצריך לתפריט של השבוע, בקנייה אחת.</p>
  <div class="row" style="flex-wrap:wrap;gap:4px;margin:6px 0"><span class="tiny">יום קניות:</span>${DN.map((d,i)=>`<button class="chip" style="min-width:0;padding:4px 7px;margin:1px" aria-pressed="${shopDay()===i}" onclick="setP('shopDay',${i},1)">${d}</button>`).join('')}</div>`;
  if(!CART)h+=`<button class="btn pri full" id="prBtn" onclick="showPrices()">₪ כמה תעלה החבילה בכל רשת?</button><p class="tiny" id="cartMsg">המחירים מגיעים מסל הקניות החכם (הורדה של כ-10MB בפעם הראשונה).</p>`;
- else if(!C.length)h+=`<p class="tiny" id="cartMsg">לא מצאתי רשת שיש בה כמעט את כל החבילה. אפשר לשלוח לסל החכם, שמחלק בין רשתות.</p>`;
+ else if(!C.length)h+=`<p class="tiny" id="cartMsg">לא מצאתי רשת אחת שיש בה כמעט את כל החבילה. הסל החכם יודע לחלק את הקנייה בין כמה רשתות.</p><div class="grid2" style="margin-top:8px"><button class="btn pri" onclick="toCart()">📤 לסל החכם</button><button class="btn" onclick="copyPkg()">📋 העתק את החבילה</button></div>`;
  else{const top=C.slice(0,4),max=Math.max(...C.filter(x=>!x.miss.length).map(x=>x.t),0);
-  h+=`<div style="margin-top:6px">${top.map(x=>`<button class="kv" style="width:100%;background:${x===sel?'var(--card2)':'none'};border:0;border-radius:12px;padding:8px;color:inherit;font:inherit;text-align:start" onclick="P().chain=${x.i};save();render()"><span>${x===sel?'◉':'○'} <b>${esc(x.n)}</b>${x===C[0]?' <span class="tiny" style="color:var(--ok)">הכי זול</span>':''}${x.miss.length?`<br><span class="tiny">חסר: ${esc(x.miss.join(', '))}</span>`:''}</span><b>${nis(Math.round(x.t))}</b></button>`).join('')}</div>
+  h+=`<div style="margin-top:6px">${top.map(x=>`<button class="kv" style="width:100%;background:${x===sel?'var(--card2)':'none'};border:0;border-radius:12px;padding:8px;color:inherit;font:inherit;text-align:start" onclick="P().chain=${x.i};save();render()"><span>${x===sel?'◉':'○'} <b>${esc(x.n)}</b>${x===C[0]?` <span class="tiny" style="color:var(--ok)">${C.partial?'הכי הרבה מוצרים':'הכי זול'}</span>`:''}${x.miss.length?`<br><span class="tiny">חסר (קונים במקום אחר): ${esc(x.miss.slice(0,4).join(', '))}${x.miss.length>4?` ועוד ${x.miss.length-4}`:''}</span>`:''}</span><b>${nis(Math.round(x.t))}</b></button>`).join('')}</div>
   ${max&&C[0].t<max?`<p class="small" style="margin:6px 0">חיסכון של עד <b>${nis(Math.round(max-C[0].t))}</b> בשבוע לעומת הרשת היקרה. בערך ${nis(Math.round(C[0].t/7))} ליום.</p>`:''}
-  <p class="tiny" id="cartMsg">מחירי מדף מ-${esc(CART.today)} · אזור ${esc(CART.region)}. בלי מבצעים וכרטיס מועדון: אותם הסל החכם מחשב.</p>
+  ${C.partial?'<p class="tiny" style="margin:4px 0">אין רשת אחת שיש בה הכל, וזה רגיל. המחיר הוא רק על מה שיש בכל רשת. את החסרים קונים במקום אחר, או שהסל החכם מחלק בשבילך בין הרשתות.</p>':''}<p class="tiny" id="cartMsg">מחירי מדף מ-${esc(CART.today)} · אזור ${esc(CART.region)}. בלי מבצעים וכרטיס מועדון: אותם הסל החכם מחשב.</p>
   <div class="grid2" style="margin-top:8px">${sel.u?`<a class="btn pri" href="${sel.u}" target="_blank" rel="noopener" onclick="copyPkg()">🛍️ להזמנה ב${esc(sel.n)}</a>`:`<button class="btn pri" onclick="copyPkg()">📋 העתק את החבילה</button>`}<button class="btn" onclick="toCart()">📤 לסל החכם</button></div>
   ${sel.u?'<p class="tiny">הכפתור מעתיק את הרשימה ופותח את אתר הרשת. שם מחפשים כל מוצר ומוסיפים לסל.</p>':''}`}
  h+=`<button class="btn full" style="margin-top:8px" onclick="pkgBought()">✅ קניתי את החבילה</button></div>`;
