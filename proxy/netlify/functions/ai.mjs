@@ -34,8 +34,8 @@ export default async (req) => {
   const day = new Date(Date.now() + 2 * 3600e3).toISOString().slice(0, 10); // יום לפי שעון ישראל (בערך)
   const store = getStore({ name: "diet-ai-usage", consistency: "strong" });
   const n = async (k) => +(await store.get(k)) || 0;
-  const labs = body.kind === "labs";
-  const kD = `${day}/d/${dev || "none"}`, kI = `${day}/i/${ip}`, kG = `${day}/${labs ? "labs" : "all"}`;
+  const labs = body.kind === "labs" || body.kind === "watch"; // בדיקות דם וצילומי שעון לא נספרים ב-2 הצילומים
+  const kD = `${day}/d/${dev || "none"}`, kI = `${day}/i/${ip}`, kG = `${day}/${labs ? body.kind : "all"}`;
   const [uD, uI, uG] = await Promise.all([n(kD), n(kI), n(kG)]);
   const left = Math.max(0, per - uD);
   if (body.ping) return out(req, 200, { ok: true, left, per });

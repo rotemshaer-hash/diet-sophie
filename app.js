@@ -1,4 +1,4 @@
-const VER='22.12-17';
+const VER='22.12-18';
 // הצילום מופיע רק כשהשרת מוכן (או כשיש מפתח אישי בטלפון)
 let CAM=false;try{CAM=localStorage.getItem('diet-aip')==='1'||!!(localStorage.getItem('sc2-ai')||localStorage.getItem('diet-gem'))}catch(e){}
 'use strict';
@@ -44,8 +44,40 @@ function burn(w,kg){if(CALN!==ME.workouts.length||CALC?.me!==ME){CALC=ENG.calib(
 const inTrip=d=>!!(ME.trip&&d>=ME.trip.from&&d<=ME.trip.to);
 function dayWorkouts(d){const L=ME.workouts.filter(x=>x.date===d);if(L.length)return L.map(x=>({...x,done:1}));if(inTrip(d))return[];
  return(P().sched||[]).filter(s=>(s.days||[]).includes(wd(d))).map(s=>({...s,planned:1}))}
+// ===== שעון חכם: צעדים וקלוריות פעילות מ-Apple Health (דרך קיצור דרך), נשמר לפי תאריך =====
+const isIOS=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const WSC='דיאטה סנכרון';
+const numP=v=>{const x=parseFloat(String(v||'').replace(/[^\d.]/g,''));return isFinite(x)?x:0};
+function watchApply(txt){const m={};String(txt||'').replace(/(steps|active|min|d)\s*[=:]\s*([^;&\s]+)/gi,(_,k,v)=>{m[k.toLowerCase()]=v});
+ const steps=Math.round(numP(m.steps)),active=Math.round(numP(m.active)),mins=Math.round(numP(m.min));if(!steps&&!active)return false;
+ const d=/^\d{4}-\d\d-\d\d$/.test(m.d||'')?m.d:TODAY();if(d>TODAY())return false;
+ ME.watch=ME.watch||{};ME.watch[d]={steps,active,min:mins,t:Date.now()};Object.keys(ME.watch).forEach(x=>{if(x<addDays(TODAY(),-60))delete ME.watch[x]});refit();save();return{d,steps,active}}
+const watchDay=d=>(ME.watch||{})[d];
+function watchRun(){try{localStorage.setItem('diet-wrun',String(Date.now()))}catch(e){}location.href='shortcuts://run-shortcut?name='+encodeURIComponent(WSC)}
+async function watchPaste(){let t='';try{t=await navigator.clipboard.readText()}catch(e){}
+ if(!t){openSheet(`<h2>📋 הדבקת נתונים מהשעון</h2><p class="small">לא הצלחתי לקרוא מהלוח. אפשר להדביק כאן ידנית (לחיצה ארוכה ← הדבק):</p><textarea class="in" id="wTx" rows="3"></textarea><button class="btn pri full" style="margin-top:8px" onclick="watchDone(watchApply($('wTx').value))">שמירה</button>`);return}
+ watchDone(watchApply(t))}
+function watchDone(r){if(!r){toast('לא מצאתי נתוני שעון. הפעילו קודם את קיצור הדרך "'+WSC+'".');return}closeSheet();render();toast(`⌚ נשמר: ${num(r.steps)} צעדים · ${num(r.active)} קל׳ פעילות`)}
+// חוזרים מקיצור הדרך: מציעים להדביק
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')return;let t=0;try{t=+localStorage.getItem('diet-wrun')||0;localStorage.removeItem('diet-wrun')}catch(e){}if(t&&Date.now()-t<5*60e3)setTimeout(()=>openSheet(`<h2>⌚ חזרת מהשעון</h2><p class="small">הנתונים הועתקו. לחיצה אחת כדי להכניס אותם:</p><button class="btn pri full" onclick="watchPaste()">📋 הדבקת נתונים מהשעון</button>`),300)});
+// גם קישור עם הנתונים (למי שפותח בספארי)
+try{const q=location.search;if(/[?&](steps|active)=/.test(q)){setTimeout(()=>{const r=watchApply(decodeURIComponent(q.slice(1)).replace(/&/g,';'));history.replaceState(null,'',location.pathname);if(r)watchDone(r)},1500)}}catch(e){}
+function watchHelp(){openSheet(`<h2>⌚ חיבור Apple Watch (פעם אחת, 3 דקות)</h2>
+ <p class="small">ה-Apple Watch שומר הכל באפליקציית "בריאות". קיצור דרך קטן לוקח משם את הצעדים והקלוריות של היום ומעביר אותם לכאן. הנתונים נשארים בטלפון.</p>
+ <ol class="small" style="padding-inline-start:18px;line-height:1.7">
+ <li>פותחים את אפליקציית <b>קיצורים</b> (Shortcuts) ← <b>+</b> קיצור חדש. קוראים לו בדיוק: <b>${WSC}</b></li>
+ <li>מוסיפים פעולה <b>חיפוש דגימות בריאות</b> (Find Health Samples): סוג <b>צעדים</b> (Steps), תאריך התחלה <b>היום</b>.</li>
+ <li>מוסיפים <b>חישוב סטטיסטיקה</b> (Calculate Statistics): <b>סכום</b> (Sum).</li>
+ <li>חוזרים על 2 ו-3 עם הסוג <b>אנרגיה פעילה</b> (Active Energy).</li>
+ <li>מוסיפים <b>טקסט</b> (Text) וכותבים בדיוק כך, כשבמקום המילים בסוגריים בוחרים את המשתנים של הסכומים:<div dir="ltr" style="text-align:left;font-family:monospace;background:var(--card2);border-radius:8px;padding:6px 8px;margin:4px 0">steps=[סכום 1];active=[סכום 2]</div></li>
+ <li>מוסיפים <b>העתקה ללוח</b> (Copy to Clipboard).</li>
+ <li>בפעם הראשונה הטלפון ישאל אם לאפשר גישה ל"בריאות". מאשרים.</li></ol>
+ <p class="small">מעכשיו: כאן לוחצים "⌚ סנכרון מ-Apple Watch", הקיצור רץ, חוזרים לכאן ולוחצים "הדבקה".</p>
+ <p class="tiny">רוצים אוטומטי? בקיצורים ← אוטומציה ← שעה ביום (למשל 21:00) ← להריץ את "${WSC}". אחר כך נכנסים לאפליקציה ולוחצים "הדבקה".</p>`)}
 function targets(d=TODAY()){const p=P(),B=bmr(p);if(!B)return null;const kg=+p.w;
- const base=ENG.baseBurn(p),W=dayWorkouts(d),ex=W.reduce((a,w)=>a+burn(w,kg).net,0);
+ let base=ENG.baseBurn(p),W=dayWorkouts(d),ex=W.reduce((a,w)=>a+burn(w,kg).net,0);
+ // יש נתוני שעון ליום: שריפה = מנוחה + 10% עיכול + 85% מהאנרגיה הפעילה שהשעון מדד (כולל האימונים, אז לא סופרים אותם שוב)
+ const WD=watchDay(d);if(WD&&WD.active>0){const bw=B*1.1+WD.active*.85,late=new Date(WD.t).getHours()>=18||d<TODAY();base=late?bw:Math.max(base,bw);ex=0}
  let def=0;const rate=+p.rate||.4;
  if(p.goal==='lose'){def=Math.min(rate*1100,base*(+p.sleep&&+p.sleep<6.5?.2:.25))}
  else if(p.goal==='recomp')def=base*.1;else if(p.goal==='gain')def=-Math.min(rate*1100,350);
@@ -60,7 +92,7 @@ function targets(d=TODAY()){const p=P(),B=bmr(p);if(!B)return null;const kg=+p.w
  if(lbm&&hiFat)pk=Math.min(pk,2.3*lbm);
  const ckd=(p.diag||[]).includes('ckd')||labStatus('egfr')==='lo';if(ckd)pk=Math.min(pk,.8*kg);
  const protein=r5(pk),fat=r(kcal*(sugarIssue()?.32:.28)/9),carbs=Math.max(0,r((kcal-protein*4-fat*9)/4));
- return{kcal,protein,fat,carbs,bmr:r(B),base:r(base),ex,W,def:r(def),floor:r(floor),ckd,kg,shab:r10(shabRed)}}
+ return{kcal,protein,fat,carbs,bmr:r(B),base:r(base),ex,W,def:r(def),floor:r(floor),ckd,kg,shab:r10(shabRed),watch:WD||null}}
 
 // ===== בדיקות דם =====
 function labDef(k){return LABS.find(l=>l.k===k)}
@@ -301,7 +333,7 @@ async function proxyCall(body){let r;try{r=await fetch(AIP,{method:'POST',header
  let j={};try{j=await r.json()}catch(e){}
  if(r.status===429&&(j.error==='dev_limit'||j.error==='cap')){const e=new Error(j.error==='cap'?'הגענו לתקרת הצילומים של היום.':'השתמשת ב-2 הצילומים של היום.');e.lim=1;throw e}
  if(!r.ok)throw new Error(j.message||(r.status===401?'קוד הגישה שגוי.':r.status===429?'יותר מדי בקשות. אפשר לנסות שוב בעוד דקה.':r.status===413?'התמונה גדולה מדי. אפשר לצלם שוב.':'שגיאה בשרת ה-AI ('+r.status+').'));return j}
-async function viaProxy(content,schema,system){const kind=AIKIND;AIKIND='photo';const j=await proxyCall({system,kind,parts:gemParts(content,schema)});if(kind!=='labs'&&j.left!=null)toast(j.left>1?`📸 נשארו לך עוד ${j.left} צילומים היום`:j.left===1?'📸 נשאר לך עוד צילום 1 היום':'📸 זה היה הצילום האחרון להיום');if(!j.text)throw new Error('ה-AI לא החזיר תשובה לתמונה הזו. אפשר לנסות תמונה אחרת.');return aiJSON(j.text)}
+async function viaProxy(content,schema,system){const kind=AIKIND;AIKIND='photo';const j=await proxyCall({system,kind,parts:gemParts(content,schema)});if(kind!=='labs'&&kind!=='watch'&&j.left!=null)toast(j.left>1?`📸 נשארו לך עוד ${j.left} צילומים היום`:j.left===1?'📸 נשאר לך עוד צילום 1 היום':'📸 זה היה הצילום האחרון להיום');if(!j.text)throw new Error('ה-AI לא החזיר תשובה לתמונה הזו. אפשר לנסות תמונה אחרת.');return aiJSON(j.text)}
 async function setPass(v){if(admLocked()){admNo();return}v=(v||'').trim();try{v?localStorage.setItem('diet-pass',v):localStorage.removeItem('diet-pass')}catch(e){}savedMark();const m=$('pMsg');if(!m)return;if(!v){m.textContent='';return}m.textContent='בודק…';
  try{await proxyCall({ping:1});m.textContent='✓ הקוד נכון. צילום צלחת, בדיקות ותוויות עובדים בלי מפתח.'}catch(e){m.textContent='⚠️ '+e.message}}
 async function claude(content,schema,system){const k=KEY();if(!k&&AIP)return viaProxy(content,schema,system);AIKIND='photo';if(!k)throw new Error('הצילום עוד לא זמין. אפשר להוסיף ידנית.');
@@ -503,10 +535,10 @@ function vToday(){const d=TODAY(),T=targets(d),E=eatenOn(d),day=ME.plan.days.fin
  const left=T.kcal-E.k,W=dayWorkouts(d),sm=ENG.smooth(ME.weights),pc=Math.min(100,Math.round(E.k/T.kcal*100));
  let h=`<section class="hero" data-s="${(m=>m<660?'b':m<960?'l':m<1140?'s':'d')(nowM())}"><div class="grow"><div class="eyebrow">${hello()}${p.name?', '+esc(p.name):''}</div>
  <div class="hnum tnum">${num(Math.abs(left))}</div><div class="hsub">${left>=0?'קלוריות נשארו היום':'קלוריות מעל היעד'}</div>
- <div class="tiny tnum" style="margin-top:6px">${num(E.k)} מתוך ${num(T.kcal)}${T.ex?` · כולל ${r(T.ex*.85)} על אימון`:''}</div></div>
+ <div class="tiny tnum" style="margin-top:6px">${num(E.k)} מתוך ${num(T.kcal)}${T.ex?` · כולל ${r(T.ex*.85)} על אימון`:''}${T.watch?' · ⌚ לפי השעון':''}</div></div>
  <div class="ring sm">${ring(E.k,T.kcal,'url(#g1)',120,12)}<svg width="0" height="0" style="position:absolute"><defs><linearGradient id="g1"><stop offset="0" stop-color="var(--acc)"/><stop offset="1" stop-color="var(--acc2)"/></linearGradient></defs></svg><div class="c"><div><div class="big tnum">${pc}%</div><div class="tiny">מהיעד</div></div></div></div></section>
  <div class="bento"><div class="tile"><span>חלבון</span><b class="tnum">${r(E.p)}<small>/${T.protein} ג׳</small></b><div class="bar p"><i style="width:${Math.min(100,E.p/T.protein*100)}%"></i></div></div>
- <div class="tile" onclick="workoutSheet()"><span>אימון היום</span>${W.length?`<b class="tnum">${W.reduce((a,w)=>a+burn(w,T.kg).gross,0)}<small> קל׳</small></b><em>${W.map(w=>WORKOUTS[w.type][1]+' '+wName(w)).join(', ')}</em>`:`<b>מנוחה</b><em>+ הוספת אימון</em>`}</div>
+ <div class="tile" onclick="workoutSheet()"><span>אימון היום</span>${W.length?`<b class="tnum">${W.reduce((a,w)=>a+burn(w,T.kg).gross,0)}<small> קל׳</small></b><em>${W.map(w=>WORKOUTS[w.type][1]+' '+wName(w)).join(', ')}</em>`:`<b>מנוחה</b><em>+ הוספת אימון</em>`}${T.watch?`<em>⌚ ${num(T.watch.steps)} צעדים · ${num(T.watch.active)} קל׳ פעילות</em>`:''}</div>
  <div class="tile" onclick="mtab='w';go('metrics')"><span>משקל</span><b class="tnum">${sm?r(sm.now,1):(+p.w||'—')}<small> ק"ג</small></b><em>${sm&&sm.perWeek!=null?`${sm.perWeek>0?'↑':'↓'} ${Math.abs(r(sm.perWeek,2))} בשבוע`:+p.goalW?`יעד ${p.goalW}`:'+ שקילה'}</em></div></div>`;
  const ev=trip?null:dayEvents(d,day);if(ev)h+=nextCard(d,ev);h+=waterCard(d);
  const lg=ME.cgm[ME.cgm.length-1];if(lg&&Date.now()-lg[0]<3*36e5)h+=`<div class="card" onclick="mtab='g';go('metrics')"><div class="row"><span style="font-size:26px">📈</span><div class="grow"><b>סוכר עכשיו: ${lg[1]} mg/dL</b><div class="tiny">נמדד ב-${hm(lg[0])} · ${gluTxt(lg[1])}</div></div></div></div>`;
@@ -546,7 +578,7 @@ const wName=w=>w.name||WORKOUTS[w.type]?.[0]||w.type;
 function workoutSheet(mode){WS={type:'run',int:1,min:30,km:'',days:[],t:'',name:'',mode:mode||'log'};drawWS()}
 function drawWS(){const kg=+P().w||70,b=burn(WS,kg);
  openSheet(`<h2>${WS.mode==='sched'?'אימון קבוע בשבוע':'הוספת אימון'}</h2>
- ${WS.mode==='sched'||!CAM?'':`<button class="btn full" onclick="pickPhoto(watchGo,1)">⌚ צילום מסך מאפליקציית הכושר</button><div id="watchOut"></div>`}
+ ${WS.mode==='sched'?'':`<div class="note small" style="margin-bottom:10px"><b>⌚ מהשעון</b>${isIOS()?`<button class="btn pri full sm" style="margin-top:6px" onclick="watchRun()">⌚ סנכרון מ-Apple Watch</button><button class="btn full sm" style="margin-top:6px" onclick="watchPaste()">📋 הדבקת נתונים מהשעון</button><button class="btn sm full" style="margin-top:6px" onclick="watchHelp()">איך מחברים? (פעם אחת)</button>`:''}${CAM?`<button class="btn ${isIOS()?'':'pri '}full sm" style="margin-top:6px" onclick="pickPhoto(watchGo,1)">📸 צילום מסך מאפליקציית השעון</button><div class="tiny">${isIOS()?'אפשר גם כך: ':''}מצלמים מסך של סיכום האימון (Samsung Health, Garmin, Apple כושר ועוד). לא נספר ב-2 הצילומים של היום.</div><div id="watchOut"></div>`:''}</div>`}
  <div class="wgrid">${Object.entries(WORKOUTS).map(([k,w])=>`<button aria-pressed="${WS.type===k}" onclick="WS.type='${k}';drawWS()"><span class="i">${w[1]}</span>${k==='other'?'✍️ אחר':w[0]}</button>`).join('')}</div>
  ${WS.type==='other'?`<label class="f"><span>איזה אימון?</span><input class="in" value="${esc(WS.name)}" placeholder="למשל: טיפוס, סקי, זומבה" oninput="WS.name=this.value"></label><p class="tiny" style="margin-top:-4px">את הקלוריות מחשבים לפי העוצמה שבוחרים כאן למטה.</p>`:''}
  <h3>עוצמה</h3><div class="seg">${INTENS.map((t,i)=>`<button aria-pressed="${WS.int===i}" onclick="WS.int=${i};drawWS()">${t}</button>`).join('')}</div>
@@ -558,7 +590,7 @@ function drawWS(){const kg=+P().w||70,b=burn(WS,kg);
 function upWS(){const b=burn(WS,+P().w||70);$('wsK').textContent=b.gross;$('wsN').textContent=`קלוריות באימון (${b.net} מעבר למנוחה${WS.km?`, כ-${b.min} דקות`:''})`;const mv=$('minV');if(mv)mv.textContent=WS.min;$('minL').classList.toggle('hide',!!WS.km)}
 const WSCH={type:'object',additionalProperties:false,required:['type','date','start','minutes','km','active_kcal','total_kcal','pace'],properties:{type:{type:'string',enum:Object.keys(WORKOUTS)},date:{type:'string'},start:{type:'string'},minutes:{type:'number'},km:{type:'number'},active_kcal:{type:'number'},total_kcal:{type:'number'},pace:{type:'string'}}};
 async function watchGo(file){const o=$('watchOut');o.innerHTML='<p><span class="spin"></span> קורא את האימון…</p>';
- try{const d=await shrink(file,1600);const x=await claude([img(d),{type:'text',text:`זה צילום מסך של אימון מאפליקציית כושר או שעון. type: סוג האימון מהרשימה (${Object.entries(WORKOUTS).map(([k,w])=>k+'='+w[0]).join(', ')}). date: YYYY-MM-DD (אם אין, ${TODAY()}). start: שעת התחלה HH:MM. minutes: זמן האימון בדקות (0:26:12 = 26.2). km: מרחק (0 אם אין). active_kcal: קלוריות פעילות (Active). total_kcal: סה"כ קלוריות (0 אם אין). pace: קצב ממוצע כמו שכתוב (ריק אם אין).`}],WSCH,'אתה קורא נתוני אימון ממסך במדויק, בלי להמציא.');
+ try{const d=await shrink(file,1600);AIKIND='watch';const x=await claude([img(d),{type:'text',text:`זה צילום מסך של אימון מאפליקציית כושר או שעון. type: סוג האימון מהרשימה (${Object.entries(WORKOUTS).map(([k,w])=>k+'='+w[0]).join(', ')}). date: YYYY-MM-DD (אם אין, ${TODAY()}). start: שעת התחלה HH:MM. minutes: זמן האימון בדקות (0:26:12 = 26.2). km: מרחק (0 אם אין). active_kcal: קלוריות פעילות (Active). total_kcal: סה"כ קלוריות (0 אם אין). pace: קצב ממוצע כמו שכתוב (ריק אם אין).`}],WSCH,'אתה קורא נתוני אימון ממסך במדויק, בלי להמציא.');
   const pace=(x.pace.match(/(\d+)['׳:](\d+)/)||[]);const pm=pace[1]?+pace[1]+pace[2]/60:(x.km?x.minutes/x.km:0);
   const int=PACE[x.type]&&pm?(pm>=PACE[x.type][0]-.3?0:pm>=PACE[x.type][1]-.3?1:2):1;
   const w={type:x.type,int,min:r(x.minutes,1),km:x.km||0,kcal:x.active_kcal||0,total:x.total_kcal||0,date:/^\d{4}-\d\d-\d\d$/.test(x.date)?x.date:TODAY(),at:x.start?new Date((x.date||TODAY())+'T'+x.start).getTime():Date.now(),id:'w'+Date.now()};
