@@ -32,7 +32,7 @@ const glCap=(slot,sugar)=>sugar?(MAIN.has(slot)?20:slot==='t'?15:12):1e9;// t = 
 function solve(ms,K,Pr,sugar,SHo){
  const SH=SHo||(sugar?SHARE_S:SHARE),sh=ms.reduce((a,m)=>a+(SH[m.slot]||.1),0);
  const M=ms.map(m=>{const T=MEALS.find(x=>x.id===m.id),base=nut(T.i),cap=glCap(m.slot,sugar);
-  const fix=m.slot==='t',s=fix?1:cl((SH[m.slot]||.1)/sh*K/base.k,.5,2.2);// פינוק: מנה קבועה ואמיתית, ושאר היום מתאים את עצמו
+  const fix=m.slot==='t'||(typeof BUY!=='undefined'&&BUY.has(m.id)&&base.k<=K*.45),s=fix?1:cl((SH[m.slot]||.1)/sh*K/base.k,.5,2.2);// פינוק: מנה קבועה ואמיתית, ושאר היום מתאים את עצמו
   const gC=nut(T.i.filter(([k])=>grp(k)==='C')).gl,gR=base.gl-gC;let c=s;
   if(gC>0&&gR*s+gC*c>cap)c=Math.max(.15*s,(cap-gR*s)/gC);// מקטינים רק את הפחמימה, לא את כל הארוחה
   return{T,s,c,cap,fix}});
@@ -60,7 +60,7 @@ function solve(ms,K,Pr,sugar,SHo){
 
 // ===== אנרגיה =====
 // שריפה במנוחה. עם אחוז שומן: Katch-McArdle (לפי מסת גוף רזה). בלי: Mifflin-St Jeor.
-function bmr(p){const w=+p.w,h=+p.h,a=+p.age;if(!w||!h||!a)return 0;
+function bmr(p){const w=+p.w,h=+p.h,a=+p.age;if(!w||!h||!a||!p.sex)return 0;
  if(+p.fat>0)return 370+21.6*w*(1-p.fat/100);return 10*w+6.25*h-5*a+(p.sex==='m'?5:-161)}
 // שריפה יומית בלי אימונים. עם מספר צעדים: מנוחה + עיכול ותנועה קלה (15%) + עלות ההליכה (0.5 קק"ל לק"ג לק"מ, 0.7 מ׳ לצעד)
 function baseBurn(p){const B=bmr(p);if(!B)return 0;return +p.steps>0?B*1.15+.00035*(+p.w)*(+p.steps):B*(+p.act||1.3)}
@@ -137,7 +137,7 @@ function dayPlan(o){const wk=o.wake??390;let bd=o.bed??1350;if(bd<=wk)bd+=1440;
  else{const u=extra.find(x=>x.slot==='post'&&x.t==null);if(u)u.t=q15(sn)}
  for(const x of extra)if(x.slot==='pre'&&x.t==null)x.t=q15((l+d)/2-90);
  slots.sort((x,y)=>x.t-y.t);
- return{slots,wake:wk,bed:bd,coffee:o.levo?wk+60:null,dairy:o.levo?wk+240:null,lastEat:bd-180,mid:q15(Math.max((b+l)/2,o.levo?wk+240:0))}}
+ return{slots,wake:wk,bed:bd,coffee:o.levo?wk+60:null,dairy:o.levo?wk+240:null,lastEat:o.din!=null?Math.max(bd-180,d+60):bd-180,mid:q15(Math.max((b+l)/2,o.levo?wk+240:0))}}
 const fastSugar=id=>MEALS.find(x=>x.id===id).i.some(([k])=>FOODS[k].t.includes('gi'));
 return{fastSugar,fit,nut,total,solve,grp,gi,stepOf,roundAmt,glCap,bmr,baseBurn,burn,calib,wMin,trend,smooth,measured,PACE,MAIN,SHARE,SHARE_Q,dayPlan,T2M,M2T}})();
 if(typeof module!=='undefined')module.exports=ENG;
