@@ -74,7 +74,7 @@ export default async (req) => {
   // נכשל: מחזירים את הצילום למונה
   try { const dec = async (k) => store.set(k, String(Math.max(0, (await n(k)) - 1))); await Promise.all((labs ? [kD, kG] : [kD, kI, kG]).map(dec)); } catch {}
   const st = last.status === 429 ? 429 : last.status === 401 || last.status === 403 || /API key/i.test(last.message) ? 503 : 502;
-  return out(req, st, { error: st === 429 ? "quota" : st === 503 ? "key" : "upstream", message: st === 429 ? "מכסת ה-Gemini נגמרה לרגע. נסה שוב בעוד דקה." : st === 503 ? "מפתח ה-Gemini שבשרת לא תקין." : "שגיאה מ-Gemini: " + last.message });
+  return out(req, st, { error: st === 429 ? "quota" : st === 503 ? "key" : "upstream", message: st === 429 ? "מכסת ה-Gemini נגמרה לרגע. אפשר לנסות שוב בעוד דקה." : st === 503 ? "מפתח ה-Gemini שבשרת לא תקין." : "שגיאה מ-Gemini: " + last.message });
 };
 
 export const config = { path: "/ai", rateLimit: { action: "rate_limit", aggregateBy: ["ip", "domain"], windowSize: 60, windowLimit: 12 } };

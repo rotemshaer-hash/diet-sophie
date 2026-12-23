@@ -1,4 +1,4 @@
-const VER='22.12-19';
+const VER='23.12-1';
 // הצילום מופיע רק כשהשרת מוכן (או כשיש מפתח אישי בטלפון)
 let CAM=false;try{CAM=localStorage.getItem('diet-aip')==='1'||!!(localStorage.getItem('sc2-ai')||localStorage.getItem('diet-gem'))}catch(e){}
 'use strict';
@@ -34,7 +34,7 @@ let ME=DB.people[DB.cur]||Object.values(DB.people)[0];
 Object.values(DB.people).forEach(x=>{x.cgm=x.cgm||[]});
 let savedT=0;function savedMark(){let e=document.getElementById('saved');if(!e){e=document.createElement('div');e.id='saved';e.textContent='נשמר ✓';e.setAttribute('role','status');document.body.append(e)}e.classList.add('on');clearTimeout(savedT);savedT=setTimeout(()=>e.classList.remove('on'),1600)}
 const T0=Date.now();// בטעינה לא מראים "נשמר", רק אחרי פעולה של המשתמש
-const save=()=>{try{localStorage.setItem('diet1',JSON.stringify(DB));if(document.body&&Date.now()-T0>3000)savedMark()}catch(e){toast('לא הצלחתי לשמור: הזיכרון בטלפון מלא')}};
+const save=()=>{try{localStorage.setItem('diet1',JSON.stringify(DB));if(document.body&&Date.now()-T0>3000){savedMark();syncSoon()}}catch(e){toast('לא הצלחתי לשמור: הזיכרון בטלפון מלא')}};
 const P=()=>ME.profile;
 
 // ===== חישובים =====
@@ -186,9 +186,13 @@ function mealOK0(m){return!m.del&&!(P().fit===false&&FIT.has(baseId(m.id)))&&m.i
 const mealOK=m=>mealOK0(m)&&!mBan(m);
 // האם הארוחה מתאימה למשבצת: כשיש בעיית סוכר, בלי מזון שמעלה סוכר מהר ובלי ארוחה שגם במנה קטנה עוברת את התקרה
 function slotOK(m,slot){if(!sugarIssue())return true;if(slot==='t'||TREAT.has(m.id)){const mn=m.i.map(([k,g])=>[k,FOODS[k].u?ENG.stepOf(k):g*.5]);return ENG.nut(mn).gl<=ENG.glCap('t',true)}if(ENG.fastSugar(m.id))return false;return ENG.nut(m.i).gl*.45<=ENG.glCap(slot==='x'?'s':slot,true)}
+let SFW=400,NAW=.015,FBW=10;
 function mealScore(m){const n=ENG.nut(m.i);let s=0,t=0;m.i.forEach(([k,g])=>{const e=FOODS[k].v[0]*g/100;s+=foodScore(k).s*e;t+=e});
  const rs=mealRise(m.id),gl=sugarIssue()?Math.max(0,n.gl/n.k*400-14)*.9:0;// עומס גליקמי למנה של 400 קק"ל
- return(t?s/t:50)-gl-(rs!=null?Math.max(0,rs-30)*.6:0)+(liked(m.n)||m.i.some(([k])=>liked(FOODS[k].n))?6:0)+(m.user?12:0)+(mLove(m)?25:0)+Math.min(n.p/Math.max(n.k,1)*40,12)}
+ // משרד הבריאות: שומן רווי מתחת ל-10% מהקלוריות, סיבים 14 ג׳ ל-1,000 קל׳, פחות מלח
+ const V=m.i.reduce((x,[k,g])=>{const f=FOODS[k].v;x.sf+=f[7]*g/100;x.fb+=f[4]*g/100;x.na+=f[6]*g/100;return x},{sf:0,fb:0,na:0}),K=Math.max(n.k,1);
+ const bal=-Math.max(0,V.sf*9/K-.09)*SFW-Math.max(0,V.na/K*1000-1000)*NAW+Math.max(-FBW,Math.min(FBW,(V.fb/K*1000-14)*.8));
+ return bal+(t?s/t:50)-gl-(rs!=null?Math.max(0,rs-30)*.6:0)+(liked(m.n)||m.i.some(([k])=>liked(FOODS[k].n))?6:0)+(m.user?12:0)+(mLove(m)?25:0)+Math.min(n.p/Math.max(n.k,1)*40,12)}
 const WORK={desk:['משרד / ישיבה רוב היום',1.25],mix:['ישיבה וגם הליכה',1.35],stand:['עמידה ותנועה רוב היום',1.5],phys:['עבודה פיזית',1.7]};
 let DPC={};// סדר יום לכל תאריך, מתנקה בכל ציור מסך
 function dplan(d){if(DPC[d])return DPC[d];const p=P(),kg=+p.w||70;const W=dayWorkouts(d).map(w=>{const b=burn(w,kg);let s=null;if(w.t)s=ENG.T2M(w.t);else if(w.at){const x=new Date(w.at);s=x.getHours()*60+x.getMinutes()}return{s,dur:Math.round(b.min),net:b.net,type:w.type,name:w.name}});
@@ -418,6 +422,8 @@ function welcome(){const f=(c,ic,h,t)=>`<div class="wrow"><img src="${phU(c,160,
  <div class="weltag">${hello()}</div><h1>דיאטה שנבנית<br>רק בשבילך</h1>
  <p class="welsub">לפי הגוף שלך, בדיקות הדם שלך והאוכל שאהוב עליך</p>
  <button class="btn welgo full" onclick="go('profile')">✨ בונים את הפרופיל האישי שלי <span aria-hidden="true">←</span></button>
+ <button class="btn full" style="margin-top:8px;background:rgba(255,255,255,.85)" onclick="codeRestoreSheet()">🔐 יש לי קוד אישי</button>
+ <button class="btn sm" style="margin-top:6px;background:none;border:0;text-decoration:underline" onclick="termsSheet()">תנאי שימוש ופרטיות</button>
  <div class="welmd">⚕️ לא מחליף רופא או דיאטנית</div></div></section>
  <div class="card">${f('labneh','🩺','לפי המדדים הרפואיים שלך','סוכר, כולסטרול, בלוטת התריס, תרופות ואלרגיות')}
  ${f('hummus_plate','❤️','מהאוכל שאהוב עליך','המנות לבחירתך, ואנחנו מחשבים כמה לאכול מכל אחת')}
@@ -954,7 +960,7 @@ function vProfile(){const p=P(),T=targets();const chips=(arr,opts,field)=>Object
  h+=`<div class="card"><h2>⚙️ הגדרות</h2>`;
  if(1){}else if(admLocked())h+=`<div class="note"><b>🔒 נעול</b>${AIP?`<div class="small">קוד גישה ל-AI: ${PASS()?mask(PASS()):'לא הוזן'}</div>`:''}<div class="small">מפתח AI: ${KEY()?mask(KEY()):'לא הוזן'}</div><div class="tiny" style="margin-top:4px">המפתח, טעינת קבצים ומחיקת אנשים נעולים בטלפון הזה.</div><button class="btn sm" style="margin-top:8px" onclick="admSheet('open')">🔓 פתיחה עם קוד מנהל</button></div>`;
  else if(CAM)h+=`${AIP?`<label class="f"><span>קוד גישה ל-AI (לצילום צלחת, בדיקות ותוויות). מקבלים אותו ממי שנתן לך את האפליקציה.</span><input class="in" id="pIn" value="${esc(PASS())}" onchange="setPass(this.value)" onpaste="setTimeout(()=>setPass(this.value),50)" autocomplete="off" autocapitalize="off"></label><p class="tiny" id="pMsg"></p><details class="more"><summary class="small muted">יש לי מפתח AI משלי</summary>`:''}<label class="f"><span>מפתח AI לצילום צלחת, בדיקות ותוויות: מפתח Claude (מתחיל ב-sk-ant-) או מפתח Gemini (מתחיל ב-AIza). נשמר רק בטלפון.</span><input class="in" type="password" id="kIn" value="${esc(KEY())}" placeholder="sk-ant-…" onchange="setKey(this.value)" onpaste="setTimeout(()=>setKey(this.value),50)" autocomplete="off"></label><p class="tiny" id="kMsg">${keyMsg(KEY())}</p>${AIP?'</details>':''}`;
- h+=`<div class="grid2"><button class="btn" onclick="exportData()">💾 גיבוי לקובץ</button><button class="btn" onclick="admLocked()?admNo():$('impFile').click()">${admLocked()?'🔒':'📂'} טעינת קובץ</button></div>
+ h+=`<button class="btn full" style="margin-bottom:8px" onclick="termsSheet()">📄 תנאי שימוש ופרטיות</button><button class="btn full" style="margin-bottom:8px" onclick="codeSheet()">🔐 ${codeGet()?'הקוד האישי שלי · מגובה בענן':'גיבוי בענן עם קוד אישי'}</button><div class="grid2"><button class="btn" onclick="exportData()">💾 גיבוי לקובץ</button><button class="btn" onclick="admLocked()?admNo():$('impFile').click()">${admLocked()?'🔒':'📂'} טעינת קובץ</button></div>
  <div class="note small" style="margin-top:10px"><b>🔒 נעילת מנהל</b>${!ADMH()?`קוד שרק ${G('אתה יודע','את יודעת')} נועל ${CAM?'את מפתח ה-AI, ':''}טעינת קבצים ומחיקת אנשים.<button class="btn sm full" style="margin-top:8px" onclick="admSheet('set')">לקבוע קוד מנהל</button>`:admLocked()?'פעילה. ההגדרות הרגישות נעולות.':`<span>פתוח עכשיו. ננעל לבד כשיוצאים מהמסך.</span><div class="grid2" style="margin-top:8px"><button class="btn sm" onclick="admLock()">🔒 לנעול עכשיו</button><button class="btn sm" onclick="admOff()">להסיר את הנעילה</button></div>`}</div>
  <button class="btn full" style="margin-top:10px" onclick="peopleSheet()">👥 החלפת אדם / הוספה</button><p class="tiny" style="text-align:center;margin:10px 0 0">גרסה ${VER} · <u onclick="location.reload()">רענון</u></p></div>`;
  $('view').innerHTML=h}
@@ -982,6 +988,65 @@ function peopleSheet(){openSheet(`<h2>👥 מי משתמש עכשיו?</h2>${Obj
 function switchTo(id){DB.cur=id;ME=DB.people[id];save();closeSheet();go('today')}
 function newPerson(){const id='p'+Date.now();DB.people[id]=blank();DB.people[id].profile.versDef='reg';switchTo(id);go('profile')}
 function delPerson(id){if(admLocked()&&admNo())return;if(!confirm('למחוק את כל הנתונים של '+(DB.people[id].profile.name||'האדם הזה')+'?'))return;delete DB.people[id];if(DB.cur===id)DB.cur=Object.keys(DB.people)[0];ME=DB.people[DB.cur];save();closeSheet();render()}
+// ===== קוד אישי: גיבוי בענן מוצפן. הקוד נשאר רק אצל המשתמש; השרת מקבל מידע נעול ולא יכול לקרוא אותו =====
+const SYNC=AIP0.replace(/\/ai$/,'/sync'),CA='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const codeGet=()=>{try{return localStorage.getItem('diet-code')||''}catch(e){return''}};
+const codeFmt=c=>c.replace(/(.{4})(?=.)/g,'$1-');
+const codeClean=v=>String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+const codeOK=c=>c.length===12&&[...c].every(x=>CA.includes(x));
+const b64=u=>{let s='';u=new Uint8Array(u);for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)};
+const ub64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function codeKeys(c){const E=new TextEncoder(),h=await crypto.subtle.digest('SHA-256',E.encode('diet.sof/id/'+c)),id=[...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,'0')).join('');
+ const base=await crypto.subtle.importKey('raw',E.encode(c),'PBKDF2',false,['deriveKey']);
+ const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:E.encode('diet.sof/key/v1'),iterations:150000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);return{id,key}}
+async function syncCall(o){const r=await fetch(SYNC,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(o)});let j={};try{j=await r.json()}catch(e){}if(!r.ok){const e=new Error(j.error||('http '+r.status));e.status=r.status;throw e}return j}
+let SYT=0,SYB=0;
+async function syncUp(quiet){const c=codeGet();if(!c||SYB)return;SYB=1;try{const{id,key}=await codeKeys(c),iv=crypto.getRandomValues(new Uint8Array(12));
+ const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(JSON.stringify(DB)));const j=await syncCall({op:'put',id,iv:b64(iv),data:b64(data)});
+ localStorage.setItem('diet-sync',String(j.t||Date.now()));localStorage.removeItem('diet-dirty');if(!quiet)toast('🔐 גובה בענן')}
+ catch(e){if(!quiet)toast(e.status===413?'הגיבוי גדול מדי':'הגיבוי לא הצליח. ננסה שוב אוטומטית.')}finally{SYB=0}}
+// אחרי כל שמירה: גיבוי בענן אחרי חצי דקה של שקט
+function syncSoon(){if(!codeGet())return;try{localStorage.setItem('diet-dirty','1')}catch(e){}clearTimeout(SYT);SYT=setTimeout(()=>syncUp(1),30000)}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&codeGet()&&localStorage.getItem('diet-dirty')){clearTimeout(SYT);syncUp(1)}});
+window.addEventListener('online',()=>{if(codeGet()&&localStorage.getItem('diet-dirty'))syncUp(1)});
+async function codeNew(){const r=crypto.getRandomValues(new Uint8Array(12)),c=[...r].map(x=>CA[x%CA.length]).join('');localStorage.setItem('diet-code',c);await syncUp(1);codeSheet(1)}
+function codeSheet(fresh){const c=codeGet(),t=+localStorage.getItem('diet-sync')||0;
+ openSheet(c?`<h2>🔐 הקוד האישי שלך</h2>${fresh?'<div class="note small"><b>חשוב לשמור את הקוד עכשיו</b>בצילום מסך, בפתק או בהודעה לעצמך. בלי הקוד אי אפשר לשחזר את המידע, וגם אנחנו לא יכולים: אין לנו אותו.</div>':''}
+  <div dir="ltr" style="font:700 28px/1.3 monospace;text-align:center;letter-spacing:2px;margin:14px 0;user-select:all">${codeFmt(c)}</div>
+  <button class="btn pri full" onclick="codeCopy()">📋 העתקת הקוד</button>
+  <p class="small muted" style="margin-top:10px">${t?'גיבוי אחרון: '+new Date(t).toLocaleString('he-IL',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}):'עוד לא גובה'} · המידע מגובה לבד אחרי כל שינוי.</p>
+  <button class="btn full" onclick="syncUp()">⬆️ גיבוי עכשיו</button>
+  <details class="more" style="margin-top:10px"><summary class="small muted">הפסקת הגיבוי ומחיקה מהשרת</summary><p class="small">המידע יימחק מהשרת ויישאר רק בטלפון הזה.</p><button class="btn full" onclick="codeDel()">🗑️ למחוק מהשרת</button></details>`
+ :`<h2>🔐 גיבוי בענן עם קוד אישי</h2><p class="small">מקבלים קוד של 12 תווים. כל המידע מגובה לבד, <b>נעול בקוד הזה עוד בטלפון</b>, כך שגם אנחנו לא יכולים לקרוא אותו. טלפון חדש או טלפון שאבד: מקלידים את הקוד וכל המידע חוזר.</p>
+  <button class="btn pri full" onclick="codeNew()">✨ יצירת קוד אישי</button><button class="btn full" style="margin-top:8px" onclick="codeRestoreSheet()">יש לי כבר קוד</button>`)}
+async function codeCopy(){try{await navigator.clipboard.writeText(codeFmt(codeGet()));toast('הקוד הועתק')}catch(e){toast('אפשר לסמן את הקוד ולהעתיק')}}
+async function codeDel(){if(!confirm('למחוק את הגיבוי מהשרת?'))return;try{const{id}=await codeKeys(codeGet());await syncCall({op:'del',id});localStorage.removeItem('diet-code');localStorage.removeItem('diet-sync');closeSheet();render();toast('הגיבוי נמחק מהשרת')}catch(e){toast('לא הצלחתי למחוק. אפשר לנסות שוב.')}}
+function codeRestoreSheet(){openSheet(`<h2>🔐 שחזור עם קוד אישי</h2><label class="f"><span>הקוד (12 תווים)</span><input class="in" id="cIn" dir="ltr" autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX" style="font-family:monospace;font-size:20px;text-align:center"></label><button class="btn pri full" onclick="codeRestore($('cIn').value)">שחזור</button><p class="small" id="cMsg"></p>`)}
+async function codeRestore(v){const c=codeClean(v),m=$('cMsg');if(!codeOK(c)){m.textContent='הקוד צריך להיות 12 תווים, כמו ABCD-EFGH-JK23';return}m.innerHTML='<span class="spin"></span> מחפש…';
+ try{const{id,key}=await codeKeys(c),j=await syncCall({op:'get',id}),raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:ub64(j.iv)},key,ub64(j.data)),D=JSON.parse(new TextDecoder().decode(raw));
+  if(!D||!D.people)throw new Error('bad');const n=Object.keys(D.people).length;
+  if(DB&&Object.keys(DB.people||{}).some(k=>DB.people[k].profile?.w)&&!confirm(`נמצא גיבוי (${n} ${n===1?'אדם':'אנשים'}). להחליף את מה שיש בטלפון הזה?`)){m.textContent='';return}
+  localStorage.setItem('diet1',JSON.stringify(D));localStorage.setItem('diet-code',c);localStorage.setItem('diet-sync',String(j.t||Date.now()));location.reload()}
+ catch(e){m.textContent=e.status===404?'לא נמצא גיבוי עם הקוד הזה. כדאי לבדוק שהקוד הוקלד נכון.':e.name==='OperationError'?'הקוד לא מתאים לגיבוי.':'לא הצלחתי להתחבר. אפשר לנסות שוב.'}}
+// ===== תנאי שימוש ופרטיות: מוצגים פעם אחת בכל טלפון, וזמינים תמיד מהפרופיל =====
+const TERMS_V='1';
+const TERMS_HTML=`<h2>📄 תנאי שימוש ופרטיות</h2><div class="small" style="line-height:1.7">
+<p><b>מה זה דיאטה.סוף.</b> אפליקציה שבונה תפריט, רשימת קניות וסדר יום לפי הנתונים שמזינים בה. זה כלי עזר לאורח חיים, <b>לא ייעוץ רפואי ולא טיפול</b>, ולא מחליף רופא או דיאטנית.</p>
+<p><b>⚕️ מתי לבדוק קודם עם רופא או דיאטנית.</b> בהריון או בהנקה, בסוכרת או במחלה כרונית אחרת, כשלוקחים תרופות, בהפרעת אכילה עכשיו או בעבר, ומתחת לגיל 18. הערות שמסומנות "⚕️ לבדוק מול רופא / דיאטנית" הן מידע כללי, ולא הוראה לשנות טיפול.</p>
+<p><b>הכמויות והקלוריות הן הערכה.</b> הערכים מבוססים על טבלאות מזון ממוצעות, ובמנות קנויות על מנה רגילה. ה-AI יכול לטעות בצילום: תמיד אפשר לתקן ידנית.</p>
+<p><b>איפה המידע נשמר.</b> כל מה שמזינים (משקל, בדיקות דם, תרופות, ארוחות) נשמר <b>בטלפון הזה בלבד</b>. אנחנו לא אוספים, לא מוכרים ולא מעבירים אותו לאף אחד, ואין פרסומות.</p>
+<p><b>📸 צילומים.</b> צילום צלחת, בדיקת דם, תווית או מסך של שעון נשלח דרך השרת שלנו לשירות ה-AI של Google (Gemini) לצורך הקריאה בלבד, וחוזרת רק התשובה. אנחנו לא שומרים את התמונה. כדי לשמור על השירות יש מכסת צילומים יומית לכל טלפון, ולשם כך נשמר בשרת מונה יומי עם מזהה אקראי של הטלפון, בלי שם ובלי תוכן.</p>
+<p><b>🔐 גיבוי בענן (רק אם בוחרים).</b> עם קוד אישי, המידע ננעל (מוצפן) בטלפון לפני שהוא נשלח, ובשרת נשמרת רק הגרסה הנעולה. אין לנו את הקוד ולכן אנחנו לא יכולים לקרוא את המידע או לשחזר קוד שאבד. אפשר למחוק את הגיבוי מהשרת בכל רגע מהפרופיל.</p>
+<p><b>⌚ שעון ו"בריאות".</b> נתוני צעדים וקלוריות נכנסים רק כשמדביקים אותם, ונשמרים בטלפון.</p>
+<p><b>מחיקה.</b> מחיקת האפליקציה או ניקוי נתוני האתר בדפדפן מוחקים את כל המידע מהטלפון. גיבוי בענן נמחק מהפרופיל.</p>
+<p><b>אחריות.</b> השימוש באחריות המשתמש. התפריטים נבנים אוטומטית ואין בהם התחייבות לתוצאה. אם מרגישים לא טוב, מפסיקים ופונים לרופא.</p>
+<p class="tiny muted">גרסה ${TERMS_V} · דיאטה.סוף</p></div>`;
+const termsOK=()=>{try{return localStorage.getItem('diet-terms')===TERMS_V}catch(e){return true}};
+function termsSheet(){openSheet(TERMS_HTML)}
+function termsGate(){if(termsOK()||navigator.webdriver||document.getElementById('termsGate'))return;const d=document.createElement('div');d.id='termsGate';
+ d.style.cssText='position:fixed;inset:0;z-index:90;background:var(--bg);overflow:auto;padding:24px 20px calc(24px + env(safe-area-inset-bottom))';
+ d.innerHTML=`<div style="max-width:560px;margin:0 auto">${TERMS_HTML}<button class="btn pri full" style="margin-top:14px" onclick="termsAccept()">✓ קראתי, אפשר להתחיל</button></div>`;document.body.append(d)}
+function termsAccept(){try{localStorage.setItem('diet-terms',TERMS_V)}catch(e){}document.getElementById('termsGate')?.remove()}
 function exportData(){const b=new Blob([JSON.stringify({diet1:1,person:ME},null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=`diet-backup-${TODAY()}.json`;a.click()}
 $('impFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(admLocked()){admNo();return}try{const j=JSON.parse(await f.text());const per=j.person||j;if(!per.profile)throw 0;
  const x=Object.assign(blank(),per);x.profile=Object.assign(blank().profile,per.profile);const id='p'+Date.now();
@@ -1214,3 +1279,6 @@ function outOther(){const d=TODAY(),k=+$('ooK').value,s=$('ooI'),i=s?+s.value:-1
  ME.log.push({id:'l'+Date.now(),...(i>=0?{pk:d+'#'+i}:{}),date:d,at:Date.now(),name:$('ooN').value.trim()||'אוכל בחוץ',k,p:+$('ooP').value||Math.round(k*.05),src:'out'});save();closeSheet();render();toast(i>=0?'נרשם במקום הארוחה מהתפריט':'נרשם')}
 function outLog(j){const d=TODAY(),it=outOK(EATOUT[EO])[j],s=$('ooI'),i=s?+s.value:-1;
  ME.log.push({id:'l'+Date.now(),...(i>=0?{pk:d+'#'+i}:{}),date:d,at:Date.now(),name:it[0],k:it[1],p:it[2],src:'out'});save();closeSheet();render();toast(i>=0?'נרשם במקום הארוחה מהתפריט':'נרשם')}
+
+// תנאי השימוש: פעם אחת בכל טלפון
+setTimeout(termsGate,300);
