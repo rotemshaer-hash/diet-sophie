@@ -1,4 +1,4 @@
-const VER='23.12-1';
+const VER='24.12-1';
 // הצילום מופיע רק כשהשרת מוכן (או כשיש מפתח אישי בטלפון)
 let CAM=false;try{CAM=localStorage.getItem('diet-aip')==='1'||!!(localStorage.getItem('sc2-ai')||localStorage.getItem('diet-gem'))}catch(e){}
 'use strict';
@@ -79,6 +79,7 @@ function watchHelp(){openSheet(`<h2>⌚ חיבור Apple Watch (פעם אחת, 3
  <li>בפעם הראשונה הטלפון ישאל אם לאפשר גישה ל"בריאות". מאשרים.</li></ol>
  <p class="small">מעכשיו: כאן לוחצים "⌚ סנכרון מ-Apple Watch", הקיצור רץ, חוזרים לכאן ולוחצים "📋 הדבקת נתונים מהשעון".</p>
  <p class="tiny">רוצים אוטומטי? בקיצורים ← אוטומציה ← שעה ביום (למשל 21:00) ← להריץ את "${WSC}". אחר כך נכנסים לאפליקציה ולוחצים "📋 הדבקת נתונים מהשעון".</p>`)}
+const noLose=()=>{const p=P();return!!(p.sex==='f'&&p.preg)||(+p.age>0&&+p.age<18)};
 const underW=()=>{const p=P();return+p.h&&+p.w&&p.w/((p.h/100)**2)<18.5};
 function targets(d=TODAY()){const p=P(),B=bmr(p);if(!B)return null;const kg=+p.w;
  let base=ENG.baseBurn(p),W=dayWorkouts(d).filter(w=>!(w.planned&&d<TODAY())),ex=W.reduce((a,w)=>a+burn(w,kg).net,0);
@@ -86,7 +87,7 @@ function targets(d=TODAY()){const p=P(),B=bmr(p);if(!B)return null;const kg=+p.w
  // השעון לא מוריד את היעד: מוסיפים רק את מה שמעבר לפעילות שכבר מחושבת ביעד. האימונים כבר בתוך המדידה של השעון, אז לוקחים את הגבוה מבין השניים
  const WD=watchDay(d),wOn=!!(WD&&WD.active>0);if(wOn){const wx=Math.max(0,(B*1.1+WD.active*.85-base)/.85);ex=Math.max(ex,wx)}
  let def=0;const rate=+p.rate||.4;
- if(p.goal==='lose'&&!underW()){def=Math.min(rate*1100,base*(+p.sleep&&+p.sleep<6.5?.2:.25))}
+ if(p.goal==='lose'&&!underW()&&!noLose()){def=Math.min(rate*1100,base*(+p.sleep&&+p.sleep<6.5?.2:.25))}
  else if(p.goal==='recomp')def=base*.1;else if(p.goal==='gain')def=-Math.min(rate*1100,350);
  if(inTrip(d))def=ME.trip.goal==='lose'?def*.5:0;
  const floor=Math.max(B,p.sex==='m'?1500:1200);
@@ -121,7 +122,7 @@ const levo=()=>medHits().some(m=>/תירוקס/.test(m.n));
 function sugarIssue(){const L=latest(),hi=k=>L[k]&&+L[k].v>rangeOf(L[k]).hi;return(P().diag||[]).some(k=>k==='pre'||k==='t2d')||hi('a1c')||hi('glu')}
 function medHits(){const t=(P().meds||[]).join(' ').toLowerCase();return MEDS.filter(m=>m.m.some(x=>t.includes(x.toLowerCase())))}
 function excl(){const p=P(),s=new Set(p.allergy||[]);if(p.fit===false)s.add('fit');
- if(p.diet==='veg'){s.add('meat');s.add('fish')}if(p.diet==='vegan'){['meat','fish','dairy','egg','animal'].forEach(x=>s.add(x))}if(p.diet==='pesc')s.add('meat');
+ if(p.diet==='veg'){s.add('meat');s.add('fish')}if(p.diet==='vegan'){['meat','fish','dairy','egg','animal'].forEach(x=>s.add(x))}if(p.diet==='pesc')s.add('meat');if(p.sex==='f'&&p.preg==='preg')s.add('preg');
  (p.diag||[]).forEach(k=>(DIAG[k]?.excl||[]).forEach(x=>s.add(x)));medHits().forEach(m=>(m.excl||[]).forEach(x=>s.add(x)));
  if(s.has('gluten'))s.add('oats');return s}
 const disliked=name=>[...(P().dislikes||[]),...(P().allergyX||[])].some(w=>w&&name.includes(w));
@@ -224,9 +225,9 @@ function poolFor(slot,d,strict,raw){let all=MEALS.filter(m=>!isCustom(m)&&m.s.in
  // שבת: בשישי בערב ובשבת המנות של שבת, ובשאר הימים בלי
  let S0=0;{const sd=d?shabDay(d):0,aw=sd&&shabMode(d)==='away',S=aw?(sd===5&&slot==='d'?SHABA:null):shabSet(slot,sd),e=S?all.filter(m=>S.has(m.id)):[];if(e.length){all=e;S0=1}else all=all.filter(m=>!isShab(m.id))}
  if(slot==='l'&&d&&lunchMode(d)==='buy'){const e=all.filter(m=>BUY.has(m.id));if(e.length)all=e}else{all=all.filter(m=>!BUY.has(m.id));if(slot==='l'&&d&&boxDay(d)){const e=all.filter(m=>BOX.has(m.id));if(e.length)all=e}}
- if(slot==='b'&&d&&quickB(d)){const lv=levo(),e=all.filter(m=>(PREP[m.id]||99)<=5&&!(lv&&m.i.some(([k])=>FOODS[k].t.some(t=>t==='dairy'||t==='soy'))));if(e.length)all=e}
+ if(slot==='b'&&d&&quickB(d)){const lv=levo(),e=all.filter(m=>(PREP[m.id]||99)<=5&&!(lv&&m.i.some(([k])=>(k==='tahini'||k==='wtahini'||FOODS[k].t.some(t=>t==='dairy'||t==='soy')))));if(e.length)all=e}
  if(d&&!raw&&locked(d)){const H=new Set([...ME.pkg.keys,...(P().pantry||[])]);const e=all.filter(m=>BUY.has(m.id)||m.i.every(([k])=>H.has(k)));if(e.length||strict)all=e}
- if(slot==='b'&&levo()){const free=all.filter(m=>!m.i.some(([k])=>FOODS[k].t.some(t=>t==='dairy'||t==='soy')));if(free.length||strict)all=free}
+ if(slot==='b'&&levo()){const free=all.filter(m=>!m.i.some(([k])=>(k==='tahini'||k==='wtahini'||FOODS[k].t.some(t=>t==='dairy'||t==='soy'))));if(free.length||strict)all=free}
  // הבחירה האישית: אם סימנת לפחות 3 מנות שאהובות עליך לארוחה הזו, התפריט נבנה רק מהן
  if(!raw&&!S0){const L=all.filter(mLove);if(L.length>=3)all=L}
  return all}
@@ -238,19 +239,28 @@ const HEALTHF=['quinoa','tofu','edamame','buckwheat','ricecake'],HEALTHX=new Set
 const isHealth=m=>HEALTHX.has(m.id)||m.i.some(([k])=>HEALTHF.includes(k));
 // ארוחת ערב ישראלית: בדרך כלל קלה, חלבית או ביצים, בלי בשר ודג
 const lightD=m=>!m.i.some(([k])=>FOODS[k].t.includes('meat')||FOODS[k].t.includes('fish'))&&m.i.some(([k])=>FOODS[k].t.includes('dairy')||k==='egg');
+const REDF=['beef','steak','rbeef','chamin'],isRed=m=>!!m&&m.i.some(([k])=>REDF.includes(k));
+const isLeg=m=>!!m&&m.i.some(([k])=>/עדש|חומוס|שעועית|גרגיר|פלאפל|אפונה|טופו|אדממה/.test(FOODS[k].n));
+const isFishM=m=>!!m&&m.i.some(([k])=>FOODS[k].t.includes('fish'));
+const S0p=(slot,d)=>{const sd=shabDay(d);return!!(sd&&shabSet(slot,sd))};
 function pickMeal(slot,avoid,d,flt){let all=poolFor(slot,d);if(flt){const e=all.filter(flt);if(e.length||KW())all=e}
  let pool=all.filter(m=>!avoid.has(m.id));
  // לבותירוקסין: ארוחת הבוקר בלי מוצרי חלב וסויה, כי סידן וסויה מפריעים לספיגת התרופה
- if(slot==='b'&&levo()){const free=m=>!m.i.some(([k])=>FOODS[k].t.some(t=>t==='dairy'||t==='soy'));const nb=pool.filter(free);pool=nb.length?nb:all.filter(free)}
+ if(slot==='b'&&levo()){const free=m=>!m.i.some(([k])=>(k==='tahini'||k==='wtahini'||FOODS[k].t.some(t=>t==='dairy'||t==='soy')));const nb=pool.filter(free);pool=nb.length?nb:all.filter(free)}
  if(!pool.length)pool=all;if(!pool.length)pool=MEALS.filter(m=>!isCustom(m)&&m.s.includes(slot)&&mealOK(m)&&(!flt||flt(m)));if(!pool.length)return null;
  // בוקר: סנדוויץ׳ הוא האפשרות הראשית (מה שישראלים אוכלים בבוקר), השאר בהחלפה
  if(slot==='b'){const sw=pool.filter(m=>SAND.has(m.id));if(sw.length)pool=sw}
  if(['b','l','d'].includes(slot)&&!vegDiet()){const e=pool.filter(m=>!isHealth(m)||mLove(m));if(e.length)pool=e}
  // מנות כבדות (פיצה, המבורגר, לאפה, סביח, בורקס): לא יומיים ברצף
+ // הקשת התזונתית: בשר אדום עד כ-300 ג׳ בשבוע. יום בשר אדום אחד בשבוע (עם השאריות למחרת), ועוד שבת
+ if(d&&!S0p(slot,d)){const rd=hash(weekStart(d)+'red')%5;if(wd(d)!==rd||[...avoid].some(id=>isRed(mealById(id)))){const e=pool.filter(m=>!isRed(m));if(e.length)pool=e}}
  if([...avoid].some(id=>HEAVY.has(id))){const e=pool.filter(m=>!HEAVY.has(m.id));if(e.length)pool=e}
  const cook=slot==='d'&&d&&P().left!==false&&boxDay(addDays(d,1));
  // ארוחת ערב: ברוב הימים (7 מתוך 10) קלה וחלבית כמו בבית ישראלי, אלא אם מבשלים היום לקופסה של מחר
- if(slot==='d'&&d&&!cook&&!shabDay(d)&&hash(d+'L')%10<7){const e=pool.filter(lightD);if(e.length)pool=e}const w=pool.map(m=>Math.exp((mealScore(m)+stapleBonus(m))/(slot==='t'?60:12))*(cook&&COOKED.has(m.id)?4:1)*(slot==='d'&&!cook&&lightD(m)?8:1)*(HEAVY.has(m.id)?.5:1));let x=rnd()*w.reduce((a,b)=>a+b,0);for(let i=0;i<pool.length;i++){x-=w[i];if(x<=0)return pool[i]}return pool[0]}
+ if(slot==='d'&&d&&!cook&&!shabDay(d)&&hash(d+'L')%10<7){const e=pool.filter(lightD);if(e.length)pool=e}
+ // קטניות כמעט כל יום ודגים כפעמיים בשבוע: מה שחסר בימים האחרונים מקבל עדיפות
+ const AV=[...avoid].map(mealById),TD=BDAY&&BDAY.date===d?BDAY.meals.map(m=>mealById(m.id)):AV,RB={leg:['l','d','s'].includes(slot)&&!TD.some(isLeg),fish:['l','d'].includes(slot)&&!AV.some(isFishM),red:!!d&&wd(d)===hash(weekStart(d)+'red')%5&&!AV.some(isRed)};
+ const w=pool.map(m=>Math.exp((mealScore(m)+stapleBonus(m))/(slot==='t'?60:12))*(cook&&COOKED.has(m.id)?4:1)*(slot==='d'&&!cook&&lightD(m)?8:1)*(HEAVY.has(m.id)?.5:1)*(RB.leg&&isLeg(m)?(slot==='l'?1.8:4):1)*(RB.fish&&isFishM(m)?1.5:1)*(RB.red&&isRed(m)?40:1));let x=rnd()*w.reduce((a,b)=>a+b,0);for(let i=0;i<pool.length;i++){x-=w[i];if(x<=0)return pool[i]}return pool[0]}
 // כמויות מדויקות ליום: המנוע פוגע ביעד הקלוריות והחלבון עם כמויות שאפשר למדוד, ושומר על תקרת עומס הסוכר
 // תוספת חלבון מתחלפת: כל יום אחרת (לפי התאריך), לא כמו אתמול, ומה שסימנת כאהוב קודם
 function pickX(day,L){if(!L.length)return null;const ds=ME.plan?ME.plan.days:[],i=ds.findIndex(x=>x.date===day.date),prev=i>0?(ds[i-1].meals.find(m=>m.slot==='x')||{}).id:null;
@@ -269,7 +279,7 @@ function shabSync(){if(!ME.plan)return;const sig=shabSig();if(ME.plan.sv===sig)r
  ME.plan.days.forEach((day,i)=>{const w=wd(day.date);if((w===5||w===6)&&day.date>=TODAY()&&!locked(day.date)&&!ME.log.some(x=>x.date===day.date&&x.src==='plan')){seed=hash(day.date+'sh');ME.plan.days[i]=buildDay(day.date,prev,ME.plan.days[i-1])}prev=[...prev.slice(-8),...ME.plan.days[i].meals.map(m=>m.id)]});
  ME.plan.sv=sig;refit();ALTC={};save()}
 // פעם אחת אחרי עדכון גדול של המנות: בונים מחדש את הימים שעוד לא נאכלו ולא ננעלו
-function menuMig(){if(!ME.plan||ME.plan.mv==='il1')return;let prev=[];ME.plan.days.forEach((day,i)=>{if(day.date>=TODAY()&&!locked(day.date)&&!ME.log.some(x=>x.date===day.date&&x.src==='plan')){seed=hash(day.date+'mv');ME.plan.days[i]=buildDay(day.date,prev,ME.plan.days[i-1])}prev=[...prev.slice(-8),...ME.plan.days[i].meals.map(m=>m.id)]});ME.plan.mv='il1';ME.plan.tv='';ALTC={};save()}
+function menuMig(){if(!ME.plan||ME.plan.mv==='il2')return;let prev=[];ME.plan.days.forEach((day,i)=>{if(day.date>=TODAY()&&!locked(day.date)&&!ME.log.some(x=>x.date===day.date&&x.src==='plan')){seed=hash(day.date+'mv');ME.plan.days[i]=buildDay(day.date,prev,ME.plan.days[i-1])}prev=[...prev.slice(-8),...ME.plan.days[i].meals.map(m=>m.id)]});ME.plan.mv='il2';ME.plan.tv='';ALTC={};save()}
 function refit(){if(ME.plan)ME.plan.days.forEach(fitDay)}
 // מתקן תפריט קיים: ארוחה שלא עומדת בכללי הכשרות מתחלפת (קודם החלבית, כי אותה קל יותר להזיז), רק בימים שעוד לא עברו
 function treatSync(){if(!ME.plan)return;const sig=nTreat()+'|'+ME.plan.wk+'|2';if(ME.plan.tv===sig)return;const used=[];
@@ -287,7 +297,8 @@ function kosherFix(){if(!KW()||!ME.plan)return;let ch=0;ME.plan.days.forEach(day
 const TDAYS=[5,2,6,3,0,4,1];const nTreat=()=>P().treats==null?3:+P().treats;const treatDay=d=>TDAYS.slice(0,nTreat()).includes(wd(d))||shabDay(d)===5;
 let TREC=[];// הפינוקים האחרונים שנבחרו, כדי שלא יחזרו על עצמם
 function addTreat(day,avoid){const t=mealTime(day,{slot:'t'}).t,kc=kCtx(day);seed=hash(day.date+'t');const A=new Set([...(avoid||[]),...TREC.slice(-6)]);const m=pickMeal('t',A,day.date,x=>kOK(x,t,kc));if(m){day.meals.push({id:m.id,slot:'t'});TREC.push(m.id)}return!!m}
-function buildDay(d,prevIds,pd){const day={date:d,meals:[]};const avoid=new Set(prevIds);
+let BDAY=null;
+function buildDay(d,prevIds,pd){const day={date:d,meals:[]};BDAY=day;const avoid=new Set(prevIds);
  slotsFor(d).forEach(sl=>{
   // צהריים בעבודה: מה שנשאר מארוחת הערב המבושלת של אתמול, בלי לבשל פעמיים
   if(sl==='l'&&boxDay(d)&&P().left!==false&&pd){const dn=pd.meals.find(m=>m.slot==='d'),M=dn&&mealById(dn.id);if(M&&COOKED.has(M.id)&&mealOK(M)&&slotOK(M,'l')&&kOK(M,mealTime(day,{slot:'l'}).t,kCtx(day))){day.meals.push({id:M.id,slot:'l',left:1});return}}
@@ -296,7 +307,7 @@ function buildWeek(force){const ws=weekStart(TODAY());const good=ME.plan&&ME.pla
  if(!force&&good&&ME.plan.wk===ws&&ME.plan.days.length===21)return;seed=hash(ws+(P().name||'')+(force?Date.now():''));
  const keep=good?ME.plan.days.filter(d=>d.date>=ws&&(!force||locked(d.date))):[];const days=[];let prev=[];
  for(let i=0;i<21;i++){const d=addDays(ws,i);let day=keep.find(x=>x.date===d);if(!day)day=buildDay(d,prev,days[i-1]);days.push(day);prev=[...prev.slice(-8),...day.meals.map(m=>m.id)]}
- ME.plan={v:3,wk:ws,days,mv:'il1'};ME.plan.sv=shabSig();save()}
+ ME.plan={v:3,wk:ws,days,mv:'il2'};ME.plan.sv=shabSig();save()}
 function amountTxt(k,g){const f=FOODS[k];if(f.u){const n=r(g/f.u,1);return `${n} ${f.uName}`}return g>=1000?`${r(g/1000,1)} ק"ג`:`${r(g)} ג׳`}
 // המשקל בתפריט הוא לפני בישול. כאן ההמרה למשקל אחרי בישול, למי ששוקל אוכל מוכן
 const cookedTxt=(k,g)=>COOK[k]&&!FOODS[k].u?` (≈${r5(g*COOK[k])} ג׳ מבושל)`:'';
@@ -410,11 +421,16 @@ let VSIG='';function applyVers(){const M={};VERS.forEach(v=>{const k=verOf(v);if
  MEALS.forEach(m=>{if(m.user)return;if(!m.i0){m.i0=m.i;m.n0=m.n}m.i=m.i0.map(([k,g])=>[M[k]||k,g]);let n=m.n0;Object.values(M).forEach(k=>{const r=VNAME[k];if(r&&m.i.some(([x])=>x===k))n=n.replace(r[0],r[1])});m.n=n});ALTC={};return true}
 function setFit(on){P().fit=on;VSIG='';applyVers();ALTC={};if(ME.plan){rebuildFrom();refit()}save();render()}
 function setVer(b,k){const p=P();if(b==='*'){p.versDef=k;p.vers={}}else(p.vers=p.vers||{})[b]=k;if(applyVers()&&ME.plan){rebuildFrom();refit()}save();render()}
+// ===== שערים חוסמים (לפי הנחיות משרד הבריאות): במצבים האלה לא בונים תפריט ולא נותנים יעד קלוריות, אלא מפנים לליווי מקצועי =====
+const gate=()=>{const p=P();return p.ed?'ed':(p.diag||[]).includes('ckd')?'ckd':null};
+function gateView(g){return g==='ed'?`<div class="card"><h2>💛 כאן עוצרים, מתוך אכפתיות</h2><p>כשיש או הייתה הפרעת אכילה, ספירת קלוריות ויעדי משקל עלולים להזיק. לכן האפליקציה לא מציגה תפריט ולא יעדים.</p><p>זה נפוץ ואפשר לטפל בזה. הכתובות הנכונות:</p><ul class="small" style="line-height:1.8;padding-inline-start:18px"><li><b>רופא המשפחה בקופת החולים</b>, שמפנה למרפאה להפרעות אכילה</li><li><b>ער"ן, עזרה ראשונה נפשית: 1201</b> (חינם, אנונימי, גם בצ׳אט)</li><li>במצב חירום: <b>101</b> או חדר מיון</li></ul><p class="tiny muted">זה סומן בפרופיל, ואפשר לשנות שם.</p><button class="btn full" onclick="go('profile')">לפרופיל</button></div>`
+ :`<div class="card"><h2>⚕️ מחלת כליות: צריך תפריט מדיאטנית כליות</h2><p>בתזונה למחלת כליות מגבילים חלבון, אשלגן, זרחן ונתרן בשילוב שרק דיאטנית כליות יכולה לקבוע. מאכלים שנחשבים בריאים לרוב האנשים (קטניות, טחינה, עלים ירוקים) עלולים להזיק כאן.</p><p>לכן האפליקציה לא בונה תפריט במצב הזה. הכתובת: <b>הנפרולוג ודיאטנית הכליות בקופת החולים</b>.</p><p class="small">מה שכן אפשר כאן: מעקב משקל ומדדים בלשונית "מדדים".</p><button class="btn full" onclick="go('metrics')">למדדים</button></div>`}
 function render(){DPC={};syncCustom();const p=P();if(applyVers()&&ME.plan)refit();$('hAv').textContent=(p.name||'?').trim()[0]||'?';
  const d=new Date();$('hSub').textContent=`${p.name?p.name+' · ':''}יום ${DFULL[d.getDay()]}, ${d.getDate()}.${d.getMonth()+1}`;
  $('fab').classList.toggle('hide',TAB==='profile'||!CAM);
  document.querySelector('#tabs [data-t=profile]')?.classList.toggle('need',!bmr(p));
  if(!bmr(p)&&TAB!=='profile'){$('view').innerHTML=welcome();return}
+ const gt=gate();if(gt&&TAB!=='profile'&&TAB!=='metrics'){$('fab').classList.add('hide');$('view').innerHTML=gateView(gt);return}
  buildWeek();menuMig();shabSync();treatSync();kosherFix();({today:vToday,menu:vMenu,shop:vShop,metrics:vMetrics,profile:vProfile})[TAB]()}
 const phU=(c,w,h)=>PHOTO[c]?`https://images.unsplash.com/${PHOTO[c].id}?w=${w}&h=${h}&fit=crop&q=72&auto=format`:'';
 function welcome(){const f=(c,ic,h,t)=>`<div class="wrow"><img src="${phU(c,160,160)}" alt="" loading="lazy"><div><b>${ic} ${h}</b><div class="small muted">${t}</div></div></div>`;
@@ -953,7 +969,8 @@ function vProfile(){const p=P(),T=targets();const chips=(arr,opts,field)=>Object
  <div class="grid2" style="margin-bottom:8px"><button class="btn sm" onclick="setVer('*','reg')">הכל רגיל</button><button class="btn sm" onclick="setVer('*','whole')">הכל מלא ורזה</button></div>
  <div class="vrow"><b>🏃 מוצרי פיטנס ודיאט</b><div class="seg"><button aria-pressed="${p.fit!==false}" onclick="setFit(true)">כן</button><button aria-pressed="${p.fit===false}" onclick="setFit(false)">רק אוכל רגיל</button></div><div class="tiny">דגני בוקר וחטיפים בסגנון פיטנס, חטיף ומשקה חלבון, לחם קל, פריכיות, יוגורט 0%, משקה שקדים או סויה${sugarIssue()?'. ⚕️ עם סוכר גבוה מוצעים רק המוצרים שלא מקפיצים סוכר, לבדוק מול רופא / דיאטנית':''}</div></div>
  ${VERS.map(v=>{const c=verOf(v),A=FOODS[v.o[0][0]],B=FOODS[c],dk=Math.round(B.v[0]-A.v[0]),df=B.v[4]-A.v[4];return `<div class="vrow"><b>${v.n}</b><div class="seg">${v.o.map(([k,l])=>`<button aria-pressed="${c===k}" onclick="setVer('${v.b}','${k}')">${l}</button>`).join('')}</div>${c!==v.o[0][0]?`<div class="tiny">${dk?`${dk>0?'+':'−'}${Math.abs(dk)} קל׳ ל-100 ג׳`:'כמעט אותן קלוריות'}${Math.abs(df)>=1?` · סיבים: ${r(B.v[4],1)} ג׳ במקום ${r(A.v[4],1)}`:''}${df<-1?', פחות שובע':''}${sugarIssue()&&GI[c]>(GI[v.b]||0)+5?' · ⚕️ עם סוכר גבוה עדיף מלא, לבדוק מול רופא / דיאטנית':''}</div>`:''}</div>`}).join('')}</div>`;
- h+=`<div class="card"><h2>🩺 בריאות ${MD}</h2><h3>אבחנות</h3><div>${chips(p.diag||[],Object.fromEntries(Object.entries(DIAG).map(([k,d])=>[k,d.n])),'diag')}</div>
+ h+=`<div class="card"><h2>🩺 בריאות ${MD}</h2>${p.sex==='f'?`<label class="f"><span>הריון או הנקה</span><select class="in" onchange="setP('preg',this.value)">${[['','לא'],['preg','בהריון'],['nurse','מניקה']].map(([k,n])=>`<option value="${k}" ${(p.preg||'')===k?'selected':''}>${n}</option>`).join('')}</select></label>${p.preg?`<div class="note small">${p.preg==='preg'?'בהריון אין תפריט לירידה במשקל, ויוצאים מהתפריט גבינות מלוחות (פטה, בולגרית) וסושי.':'בהנקה אין תפריט לירידה במשקל.'} ⚕️ לבדוק מול רופא / דיאטנית</div>`:''}`:''}
+ <label class="f"><span>הפרעת אכילה, עכשיו או בעבר</span><select class="in" onchange="setP('ed',this.value==='1')">${[['0','לא'],['1','כן']].map(([k,n])=>`<option value="${k}" ${(p.ed?'1':'0')===k?'selected':''}>${n}</option>`).join('')}</select></label><h3>אבחנות</h3><div>${chips(p.diag||[],Object.fromEntries(Object.entries(DIAG).map(([k,d])=>[k,d.n])),'diag')}</div>
  <p class="tiny" style="margin:8px 0 0">✍️ אחר: אבחנה שלא ברשימה. היא תופיע בדוח לרופא, אבל התפריט לא משתנה לפיה. ${MD}</p>${tagList('diagX','למשל: אנמיה, מיגרנה')}
  <h3>תרופות ותוספים</h3>${tagList('meds','שם התרופה + מינון')}
  ${medHits().length?`<p class="tiny">זוהו: ${medHits().map(m=>esc(m.n)).join(', ')}</p>`:''}</div>`;
@@ -974,7 +991,7 @@ function setP(f,v,num){if(num&&v!==''){v=+String(v).replace(',','.');if(f==='h'&
   const g=RANGE[f];if(g&&!(v>=g[0]&&v<=g[1])){toast(`${g[2]}: צריך מספר בין ${g[0]} ל-${g[1]}`);render();return}}
  P()[f]=num?(v===''?'':+v):v;if(f==='w'&&+v){ME.weights=ME.weights.filter(x=>x.date!==TODAY());ME.weights.push({date:TODAY(),kg:+v})}
  if(f==='work')P().act=WORK[v][1];
- if(ME.plan){if(f==='lunch'||f==='simple'||f==='bfast'||f==='diet'){ALTC={};rebuildFrom();refit()}else if(f==='shab'||f==='shabT'||f==='shabK'){}else if(f==='wake'||f==='bed'||f==='out'||f==='back'||f==='work'||f==='steps'||f==='w')resync();else refit()}save();render()}
+ if(ME.plan){if(f==='lunch'||f==='simple'||f==='bfast'||f==='diet'||f==='preg'){ALTC={};rebuildFrom();refit()}else if(f==='shab'||f==='shabT'||f==='shabK'){}else if(f==='wake'||f==='bed'||f==='out'||f==='back'||f==='work'||f==='steps'||f==='w')resync();else refit()}save();render()}
 // בונה מחדש את התפריט מהיום והלאה (ימים שכבר סומנו בהם ארוחות נשארים)
 function setGF(on){const p=P(),a=p.allergy=(p.allergy||[]).filter(x=>x!=='gluten');if(on)a.push('gluten');ALTC={};if(ME.plan){rebuildFrom();refit()}save();render();toast(on?'התפריט נבנה מחדש בלי גלוטן':'התפריט נבנה מחדש')}
 function rebuildFrom(){DPC={};let prev=[];ME.plan.days.forEach((day,i)=>{if(day.date>=TODAY()&&!locked(day.date)&&!ME.log.some(x=>x.date===day.date&&x.src==='plan')){seed=hash(day.date+Date.now());ME.plan.days[i]=buildDay(day.date,prev,ME.plan.days[i-1])}prev=[...prev.slice(-8),...ME.plan.days[i].meals.map(m=>m.id)]})}
@@ -1225,7 +1242,7 @@ function fridgeGo(){const d=TODAY(),i=+$('frI').value,day=ME.plan.days.find(x=>x
  const kt=mealTime(day,m).t,kc=kCtx(day,i),kf=x=>m.slot==='x'||m.auto||kOK(x,kt,kc);
  const H=new Set([...FR,...BASIC,...pantry()]),alt=slot==='l'?'d':slot==='d'?'l':slot;
  let pool=MEALS.filter(x=>x.id!=='frtmp'&&!/^c\d/.test(x.id)&&(x.s.includes(slot)||x.s.includes(alt))&&!BUY.has(x.id)&&mealOK(x)&&slotOK(x,slot)&&kf(x));{const e=pool.filter(simpleOK);if(e.length)pool=e}
- if(slot==='b'&&levo()){const e=pool.filter(x=>!x.i.some(([k])=>FOODS[k].t.some(t=>t==='dairy'||t==='soy')));if(e.length)pool=e}
+ if(slot==='b'&&levo()){const e=pool.filter(x=>!x.i.some(([k])=>(k==='tahini'||k==='wtahini'||FOODS[k].t.some(t=>t==='dairy'||t==='soy'))));if(e.length)pool=e}
  const R=pool.map(x=>{const miss=[...new Set(x.i.map(([k])=>k).filter(k=>!H.has(k)))];return{x,miss,mp:H.has(mainP(x))}}).filter(c=>c.mp&&c.miss.length<=2).sort((a,b)=>a.miss.length-b.miss.length||mealScore(b.x)-mealScore(a.x)).slice(0,4);
  const cb=fridgeCombo(slot,kf);MEALS.splice(0,MEALS.length,...MEALS.filter(x=>x.id!=='frtmp'));if(cb)MEALS.push(cb);
  let h='';if(cb){const F=fitInto(d,i,'frtmp');h+=optCard(cb,cb.n,F.a,F.N,'רק ממה שסימנת',`<button class="btn pri full sm" style="margin-top:8px" onclick="fridgePick(${i},'frtmp')">לבחור את זה</button>`)}
