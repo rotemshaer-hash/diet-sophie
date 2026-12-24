@@ -305,6 +305,9 @@ const MEALS=[
  {id:'shb2',n:'בוקר של שבת: שקשוקה עם חלה',e:'☀️',s:['b'],i:[['egg',116],['crushed',150],['pepper',60],['onion',40],['oil',5],['challah',40]]},
  {id:'shb3',n:'בוקר של שבת: חלה, חביתה וגבינה צהובה, ובצד עגבנייה או מלפפון',e:'☀️',s:['b'],i:[['challah',40],['egg',116],['gouda',30],['tomato',150],['oil',5]]},
  {id:'shb4',n:'בוקר של שבת: חלה, ביצים קשות, מטבוחה, חצילים וטחינה',e:'☀️',s:['b'],i:[['challah',40],['egg',116],['matbucha',40],['eggsal',50],['tahini',10]]},
+ {id:'shb6',n:'בוקר של שבת: חלה, ביצים קשות, מטבוחה וחצילים, ובצד מלפפון',e:'🍳',s:['b'],i:[['challah',40],['egg',116],['matbucha',40],['eggsal',50],['cucumber',100]]},
+ {id:'shb7',n:'בוקר של שבת: חלה עם אבוקדו וביצה קשה, ובצד עגבנייה',e:'🥑',s:['b'],i:[['challah',40],['avocado',50],['egg',116],['tomato',150]]},
+ {id:'shb8',n:'בוקר של שבת: חלה, סלט טונה ומטבוחה, ובצד מלפפון',e:'🐟',s:['b'],i:[['challah',40],['tuna',100],['matbucha',40],['oil',5],['cucumber',100]]},
  {id:'shb5',n:'בוקר של שבת: חלה וחביתת ירק, ובצד מטבוחה ומלפפון',e:'☀️',s:['b'],i:[['challah',40],['egg',116],['zucchini',60],['onion',30],['oil',5],['matbucha',40],['cucumber',100]]},
  {id:'shl1',n:'חמין של שבת עם ביצה חומה, ובצד ירקות',e:'🍲',s:['l'],i:[['chamin',300],['egg',58],['cucumber',100],['tomato',100]]},
  {id:'shl2',n:'צהריים של שבת: עוף צלוי מהערב, קוגל וירקות',e:'🍗',s:['l'],i:[['roastchick',130],['kugel',90],['cucumber',100],['tomato',100]]},
@@ -500,7 +503,7 @@ const BUYTIP='איך לבחור: חלבון בגודל כף יד (עוף, טונ
 // מתוק עם מעט סוכר: לשימוש בכפתור "בא לי משהו מתוק"
 const HEAVY=new Set(['buyshl','buysab','buyburg','buypiz','buybur','hmburg']);
 const SAND=new Set(['labtoast','omelet','toast','eggav','omveg','toastch','eggtoast','tunatoast','eggsgo','humtoast','crtoast','pbtoast','avtoast','sw1','sw2','sw3','sw4','sw5','sw6','sw7','sw8','sw9']);
-const SHABA=new Set(['shaw1','shaw2']),SHABD=new Set(['shd1','shd2','shd3','shd4','shd5']),SHABB=new Set(['shb1','shb2','shb3','shb4','shb5']),SHABL=new Set(['shl1','shl2','shl3','shl4']),SHABT=new Set(['tshab1','tshab2','tshab3']);
+const SHABA=new Set(['shaw1','shaw2']),SHABD=new Set(['shd1','shd2','shd3','shd4','shd5']),SHABB=new Set(['shb6','shb7','shb8','shb1','shb2','shb3','shb4','shb5']),SHABL=new Set(['shl1','shl2','shl3','shl4']),SHABT=new Set(['tshab1','tshab2','tshab3']);
 const TREAT=new Set(['tshab1','tshab2','tshab3','tcrois','tcook','tbisc','tcake','tchees','tbrown','tice','trug','tbar','tmilkc','thalva','twaff','tdark']);
 const SWEET=new Set(['choco','chocyog','bakedap','frozban','dateal','grkbowl','grkapple','yogbowl','yogfruit','ppud','pearnuts','post3','yogapple','apple']);
 // אוכל בחוץ: מה הכי כדאי להזמין. הקלוריות והחלבון הם הערכה למנה רגילה בישראל
