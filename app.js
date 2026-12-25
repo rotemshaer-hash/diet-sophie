@@ -1,4 +1,4 @@
-const VER='24.12-2';
+const VER='25.12-1';
 // הצילום מופיע רק כשהשרת מוכן (או כשיש מפתח אישי בטלפון)
 let CAM=false;try{CAM=localStorage.getItem('diet-aip')==='1'||!!(localStorage.getItem('sc2-ai')||localStorage.getItem('diet-gem'))}catch(e){}
 'use strict';
@@ -524,8 +524,15 @@ function dayCard(d,day,ev){const R=dplan(d),sg=sugarIssue(),lv=levo(),p=P(),n=d=
  if(lv||sg)h+=`<p class="tiny" style="margin-top:8px">${lv?'ארוחת הבוקר נבנית בלי מוצרי חלב וסויה בגלל הכדור. ':''}${sg?'בלי משקאות ממותקים ומיצים. ':''}${MD}</p>`;
  return h+'</div>'}
 // תובנות השבוע: 7 הימים האחרונים עד אתמול
+// רצף: ימים רצופים שבהם נרשם אוכל בטווח סביר סביב היעד (85%-110%). היום נספר רק אם כבר הושלם
+function streak(){const t=TODAY(),ok=d=>{const T=targets(d),E=eatenOn(d);return!!T&&E.k>=T.kcal*.85&&E.k<=T.kcal*1.1};let n=ok(t)?1:0;for(let i=1;i<=90;i++){if(ok(addDays(t,-i)))n++;else break}return n}
+// "אכלתי שוב": מה שנרשם ידנית, בצילום או בחוץ ב-14 הימים האחרונים, בלחיצה אחת
+function againList(){const t=TODAY(),from=addDays(t,-14),seen=new Set(),L=[];[...ME.log].reverse().forEach(x=>{if(x.src==='plan'||x.date<from||x.date>=t||!x.name||seen.has(x.name))return;seen.add(x.name);L.push(x)});return L.slice(0,12)}
+function againSheet(){const L=againList(),y=addDays(TODAY(),-1);openSheet(`<h2>🔁 אכלתי שוב</h2><p class="muted small">מה שנרשם בשבועיים האחרונים. לחיצה מוסיפה להיום.</p>${L.map((x,i)=>`<div class="meal"><div class="em">${({photo:'📸',out:'🍽️',sweet:'🍫'})[x.src]||'✍️'}</div><div class="grow"><div class="t">${esc(x.name)}</div><div class="k">${r(x.k)} קל׳ · ${r(x.p)} ג׳ חלבון · ${x.date===y?'אתמול':fmtD(x.date)}</div></div><button class="btn sm pri" onclick="againAdd(${i})">+ הוספה</button></div>`).join('')}`)}
+function againAdd(i){const x=againList()[i];if(!x)return;ME.log.push({id:'l'+Date.now(),date:TODAY(),at:Date.now(),name:x.name,k:x.k,p:x.p,src:x.src==='photo'?'manual':x.src});save();closeSheet();render();toast('נרשם להיום')}
 function weekIns(){const t=TODAY(),D=[];for(let i=1;i<=7;i++){const d=addDays(t,-i),T=targets(d),E=eatenOn(d);if(T)D.push({d,T,E,full:E.k>=.6*T.kcal})}
  const F=D.filter(x=>x.full),out=[],sm=ENG.smooth(ME.weights),p=P();
+ {const st=streak();if(st>=2)out.push({c:'#ff9500',n:`🔥 ${st}`,l:'ימים ברצף ביעד',s:st>=7?'שבוע שלם ויותר. זה כבר הרגל':'כל יום ביעד מאריך את הרצף'})}
  if(F.length>=2){const hit=F.filter(x=>Math.abs(x.E.k-x.T.kcal)<=x.T.kcal*.1).length,ap=F.reduce((a,x)=>a+x.E.p,0)/F.length,tp=F.reduce((a,x)=>a+x.T.protein,0)/F.length,ak=F.reduce((a,x)=>a+x.E.k-x.T.kcal,0)/F.length;
   out.push({c:'var(--acc)',n:`${hit}/${F.length}`,l:'ימים ביעד הקלוריות',s:Math.abs(ak)<=60?'ממוצע כמעט בדיוק על היעד':ak>0?`בממוצע ${num(ak)} קל׳ מעל היעד`:`בממוצע ${num(-ak)} קל׳ מתחת ליעד`});
   out.push({c:'var(--pro)',n:`${r(ap)} ג׳`,l:'חלבון ממוצע ליום',s:ap>=tp*.9?'מצוין, זה מה ששומר על השריר':`חסרים כ-${r(tp-ap)} ג׳ ליום. יוגורט יווני או 2 ביצים סוגרים את זה`})}
@@ -565,7 +572,7 @@ function vToday(){const d=TODAY(),T=targets(d),E=eatenOn(d),day=ME.plan.days.fin
  const left=T.kcal-E.k,W=dayWorkouts(d),sm=ENG.smooth(ME.weights),pc=Math.min(100,Math.round(E.k/T.kcal*100));
  let h=`<section class="hero" data-s="${(m=>m<660?'b':m<960?'l':m<1140?'s':'d')(nowM())}"><div class="grow"><div class="eyebrow">${hello()}${p.name?', '+esc(p.name):''}</div>
  ${Math.abs(left)<=30&&E.k>0?`<div class="hnum">✓</div><div class="hsub">יום ביעד!</div>`:`<div class="hnum tnum">${num(Math.abs(left))}</div><div class="hsub">${left>=0?'קלוריות נשארו היום':'קלוריות מעל היעד'}</div>`}
- <div class="tiny tnum" style="margin-top:6px">${num(E.k)} מתוך ${num(T.kcal)}${T.ex?` · כולל ${r(T.ex*.85)} על אימון`:''}${T.watch?' · ⌚ לפי השעון':''}</div></div>
+ <div class="tiny tnum" style="margin-top:6px">${num(E.k)} מתוך ${num(T.kcal)}${T.ex?` · כולל ${r(T.ex*.85)} על אימון`:''}${T.watch?' · ⌚ לפי השעון':''}${(st=>st>=2?` · 🔥 ${st} ימים ברצף`:'')(streak())}</div></div>
  <div class="ring sm">${ring(E.k,T.kcal,'url(#g1)',120,12)}<svg width="0" height="0" style="position:absolute"><defs><linearGradient id="g1"><stop offset="0" stop-color="var(--acc)"/><stop offset="1" stop-color="var(--acc2)"/></linearGradient></defs></svg><div class="c"><div><div class="big tnum">${pc}%</div><div class="tiny">מהיעד</div></div></div></div></section>
  <div class="bento"><div class="tile"><span>חלבון</span><b class="tnum">${r(E.p)}<small>/${T.protein} ג׳</small></b><div class="bar p"><i style="width:${Math.min(100,E.p/T.protein*100)}%"></i></div></div>
  <div class="tile" onclick="workoutSheet()"><span>אימון היום</span>${W.length?`<b class="tnum">${W.reduce((a,w)=>a+burn(w,T.kg).gross,0)}<small> קל׳</small></b><em>${W.map(w=>WORKOUTS[w.type][1]+' '+wName(w)).join(', ')}</em>`:`<b>מנוחה</b><em>+ הוספת אימון</em>`}${T.watch?`<em>⌚ ${num(T.watch.steps)} צעדים · ${num(T.watch.active)} קל׳ פעילות</em>`:''}</div>
@@ -587,6 +594,7 @@ function vToday(){const d=TODAY(),T=targets(d),E=eatenOn(d),day=ME.plan.days.fin
  h+=`<div class="card"><h2>${trip?'מה אכלתי היום':'הארוחות של היום'}</h2>${day&&!trip?ordered(day).map(([m,i])=>mealRow(day,m,i,true)).join(''):''}
  ${ME.log.filter(x=>x.date===d&&x.src!=='plan').map(x=>`<div class="meal"><div class="em">${({photo:'📸',out:'🍽️',sweet:'🍫'})[x.src]||'✍️'}</div><div class="grow"><div class="t">${esc(x.name)}</div><div class="k">${r(x.k)} קל׳ · ${r(x.p)} ג׳ חלבון</div></div><button class="done" aria-pressed="true" onclick="delLog('${x.id}')" aria-label="מחק">✕</button></div>`).join('')}
  ${CAM?`<div class="grid2" style="margin-top:10px"><button class="btn" onclick="plateSheet()">📸 צילום צלחת</button><button class="btn" onclick="manualSheet()">✍️ הוספה ידנית</button></div>`:`<button class="btn full" style="margin-top:10px" onclick="manualSheet()">✍️ אכלתי משהו אחר: הוספה ידנית</button>`}
+ ${againList().length?`<button class="btn full" style="margin-top:8px" onclick="againSheet()">🔁 אכלתי שוב: מהשבועיים האחרונים</button>`:''}
  <div class="grid3 quick" style="margin-top:8px">${trip?'':`<button class="btn qph" onclick="fridgeSheet()"><img src="${phU('fridge',300,200)}" alt="" loading="lazy" onerror="this.remove()"><span>מה יש במקרר</span></button>`}<button class="btn qph" onclick="sweetSheet()"><img src="${phU('croissant',300,200)}" alt="" loading="lazy" onerror="this.remove()"><span>בא לי מתוק</span></button><button class="btn qph" onclick="outSheet()"><img src="${phU('restaurant',300,200)}" alt="" loading="lazy" onerror="this.remove()"><span>אוכל בחוץ</span></button></div></div>`;
  // מעקב שבועי
  const lc=ME.checkins[ME.checkins.length-1];if(!lc||(Date.now()-new Date(lc.date))/864e5>=6.5)h+=`<div class="card"><h2>הגיע הזמן למעקב שבועי</h2><p class="muted small">שקילה קצרה ושתי שאלות, והאפליקציה תכוונן את היעד לשבוע הבא.</p><button class="btn pri full" onclick="checkinSheet()">להתחיל</button></div>`;
