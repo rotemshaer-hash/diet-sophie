@@ -1,9 +1,10 @@
-const VER='25.12-1';
+const VER='26.12-1';
 // הצילום מופיע רק כשהשרת מוכן (או כשיש מפתח אישי בטלפון)
 let CAM=false;try{CAM=localStorage.getItem('diet-aip')==='1'||!!(localStorage.getItem('sc2-ai')||localStorage.getItem('diet-gem'))}catch(e){}
 'use strict';
 // ===== עזרים =====
 const $=id=>document.getElementById(id);
+const jq=s=>esc(JSON.stringify(String(s??'')));// מחרוזת בטוחה בתוך onclick
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const r=(x,n=0)=>{const m=10**n;return Math.round((+x||0)*m)/m};
 const r5=x=>Math.round(x/5)*5,r10=x=>Math.round(x/10)*10;
@@ -28,7 +29,24 @@ const hash=s=>[...s].reduce((a,c)=>(a*31+c.charCodeAt(0))%2147483647,7)||1;
 // ===== שמירה: כמה אנשים באותו טלפון =====
 const blank=()=>({profile:{name:'',sex:'',age:'',h:'',w:'',fat:'',act:1.25,work:'desk',steps:'',wake:'06:30',bed:'22:30',simple:true,lunch:'buy',left:true,out:'08:00',back:'16:00',bfast:'quick',sleep:7,goal:'lose',goalW:'',rate:.4,likes:[],dislikes:[],allergy:[],diet:'all',diag:[],meds:[],sched:[]},
  labs:[],workouts:[],weights:[],log:[],plan:null,adj:0,checkins:[],cgm:[]});
-let DB;try{DB=JSON.parse(localStorage.getItem('diet1')||'null')}catch(e){}
+// ===== ניקוי מידע שמגיע מבחוץ (קובץ גיבוי, שחזור מהענן, אחסון הטלפון): מבנה תקין, מזהים ותאריכים בטוחים, בלי תגיות HTML =====
+const IDK=new Set(['id','pk','mid','date','from','to','type','src','slot','wk','sv','mv','cur']),BADK=new Set(['__proto__','constructor','prototype']);
+function cleanVal(v,key,dep){if(dep>12)return null;if(typeof v==='string'){v=v.replace(/[<>]/g,'');return IDK.has(key)?v.replace(/[^\w\-#:.א-ת]/g,''):key==='e'?v.replace(/[&"'`\\]/g,''):v}
+ if(Array.isArray(v))return v.map(x=>cleanVal(x,key,dep+1));
+ if(v&&typeof v==='object'){const o={};for(const k of Object.keys(v)){if(BADK.has(k))continue;const ck=k.replace(/[<>"'`\\]/g,'');o[ck]=cleanVal(v[k],ck,dep+1)}return o}
+ return typeof v==='number'&&!isFinite(v)?0:v}
+function cleanPerson(per){const b=blank(),c=cleanVal(per&&typeof per==='object'?per:{},'',0),x=Object.assign(b,c);
+ x.profile=Object.assign(blank().profile,c.profile&&typeof c.profile==='object'&&!Array.isArray(c.profile)?c.profile:{});
+ const B=blank();for(const k of Object.keys(B)){if(Array.isArray(B[k])&&!Array.isArray(x[k]))x[k]=[];else if(B[k]&&typeof B[k]==='object'&&!Array.isArray(B[k])&&(!x[k]||typeof x[k]!=='object'||Array.isArray(x[k])))x[k]=B[k]}
+ for(const k of Object.keys(B.profile))if(Array.isArray(B.profile[k])&&!Array.isArray(x.profile[k]))x.profile[k]=[];
+ for(const k of ['log','weights','workouts','labs','checkins'])x[k]=x[k].filter(e=>e&&typeof e==='object');x.labs.forEach(l=>{if(!Array.isArray(l.tests))l.tests=[]});
+ if(x.plan&&!Array.isArray(x.plan.days))x.plan=null;x.cgm=Array.isArray(x.cgm)?x.cgm:[];return x}
+function cleanDB(D){if(!D||typeof D!=='object'||!D.people||typeof D.people!=='object')return null;const o={cur:'',people:{}};
+ for(const k of Object.keys(D.people)){if(BADK.has(k))continue;const id=String(k).replace(/[^\w\-]/g,'')||('p'+Object.keys(o.people).length);o.people[id]=cleanPerson(D.people[k])}
+ if(!Object.keys(o.people).length)return null;const c=String(D.cur||'').replace(/[^\w\-]/g,'');o.cur=o.people[c]?c:Object.keys(o.people)[0];return o}
+let DB,DBBAD=0;{const raw=localStorage.getItem('diet1');try{DB=cleanDB(JSON.parse(raw||'null'))}catch(e){}
+ // אחסון שלא נקרא: שומרים עותק לפני שמתחילים מחדש, כדי שלא יידרס בשקט
+ if(raw&&!DB){try{localStorage.setItem('diet1-corrupt',raw)}catch(e){}DBBAD=1}}
 if(!DB||!DB.people){DB={cur:'me',people:{me:blank()}};DB.people.me.profile.versDef='reg'}
 let ME=DB.people[DB.cur]||Object.values(DB.people)[0];
 Object.values(DB.people).forEach(x=>{x.cgm=x.cgm||[]});
@@ -79,6 +97,8 @@ function watchHelp(){openSheet(`<h2>⌚ חיבור Apple Watch (פעם אחת, 3
  <li>בפעם הראשונה הטלפון ישאל אם לאפשר גישה ל"בריאות". מאשרים.</li></ol>
  <p class="small">מעכשיו: כאן לוחצים "⌚ סנכרון מ-Apple Watch", הקיצור רץ, חוזרים לכאן ולוחצים "📋 הדבקת נתונים מהשעון".</p>
  <p class="tiny">רוצים אוטומטי? בקיצורים ← אוטומציה ← שעה ביום (למשל 21:00) ← להריץ את "${WSC}". אחר כך נכנסים לאפליקציה ולוחצים "📋 הדבקת נתונים מהשעון".</p>`)}
+const hypoMed=()=>medHits().some(m=>m.hypo);
+const protect=()=>underW()||noLose();// מצבים שבהם אסור גירעון קלורי מכל סוג
 const noLose=()=>{const p=P();return!!(p.sex==='f'&&p.preg)||(+p.age>0&&+p.age<18)};
 const underW=()=>{const p=P();return+p.h&&+p.w&&p.w/((p.h/100)**2)<18.5};
 function targets(d=TODAY()){const p=P(),B=bmr(p);if(!B)return null;const kg=+p.w;
@@ -87,17 +107,20 @@ function targets(d=TODAY()){const p=P(),B=bmr(p);if(!B)return null;const kg=+p.w
  // השעון לא מוריד את היעד: מוסיפים רק את מה שמעבר לפעילות שכבר מחושבת ביעד. האימונים כבר בתוך המדידה של השעון, אז לוקחים את הגבוה מבין השניים
  const WD=watchDay(d),wOn=!!(WD&&WD.active>0);if(wOn){const wx=Math.max(0,(B*1.1+WD.active*.85-base)/.85);ex=Math.max(ex,wx)}
  let def=0;const rate=+p.rate||.4;
- if(p.goal==='lose'&&!underW()&&!noLose()){def=Math.min(rate*1100,base*(+p.sleep&&+p.sleep<6.5?.2:.25))}
- else if(p.goal==='recomp')def=base*.1;else if(p.goal==='gain')def=-Math.min(rate*1100,350);
+ if(p.goal==='lose'&&!underW()&&!noLose()){def=Math.min(rate*1100,base*(hypoMed()?.15:+p.sleep&&+p.sleep<6.5?.2:.25))}
+ else if(p.goal==='recomp'&&!protect())def=base*.1;else if(p.goal==='gain')def=-Math.min(rate*1100,350);
  if(inTrip(d))def=ME.trip.goal==='lose'?def*.5:0;
  const floor=Math.max(B,p.sex==='m'?1500:1200);
- const core=Math.max(floor,base-def+(inTrip(d)?0:(ME.adj||0)));let kcal=core+ex*.85;
+ // הכיוונון השבועי: לא מוריד קלוריות במצב מוגן, והגירעון הכולל (מתוכנן + כיוונון) לא עובר 25% (15% עם תרופה שמורידה סוכר)
+ let adj=inTrip(d)?0:(ME.adj||0);if(protect())adj=Math.max(0,adj);const net=Math.min(def-adj,base*(hypoMed()?.15:.25));
+ const core=Math.max(floor,base-net);let kcal=core+ex*.85;
  // שבת: עד 1/5 מהפינוק נחסך בכל יום א׳-ה׳ (לא מתחת לרצפה), וכל החיסכון חוזר בשישי
  const shabRed=shabOn()&&!inTrip(d)&&shabMode(d)!=='none'?Math.min(shabBank()/5,Math.max(0,core-floor)):0,w5=wd(d);if(shabRed){if(w5<=4)kcal-=shabRed;else if(w5===5)kcal+=shabRed*5}// מחזירים 85% מהשריפה באימון, כי מחשבוני שריפה נוטים להגזים
  kcal=r10(kcal);
  let pk;const lbm=+p.fat>0?kg*(1-p.fat/100):0,hiFat=+p.fat>(p.sex==='m'?25:32);
  if(p.goal==='lose'||p.goal==='recomp'){const ref=+p.goalW?Math.max(+p.goalW,kg*.9):kg;pk=1.8*ref}else pk=(p.goal==='gain'?1.8:1.6)*kg;
  if(lbm&&hiFat)pk=Math.min(pk,2.3*lbm);
+ pk=Math.min(pk,kcal*.35/4);// חלבון עד 35% מהקלוריות
  const ckd=(p.diag||[]).includes('ckd')||labStatus('egfr')==='lo';if(ckd)pk=Math.min(pk,.8*kg);
  const protein=r5(pk),fat=r(kcal*(sugarIssue()?.32:.28)/9),carbs=Math.max(0,r((kcal-protein*4-fat*9)/4));
  return{kcal,protein,fat,carbs,bmr:r(B),base:r(base),ex,W,def:r(def),floor:r(floor),ckd,kg,shab:r10(shabRed),watch:wOn?WD:null}}
@@ -183,7 +206,7 @@ function kOK(m,t,ctx){const W=KW()*60;if(!W||!m||t==null)return true;if(isMeat(m
 const kCtx=(day,skip)=>day.meals.filter((x,j)=>j!==skip&&x.slot!=='x'&&!x.auto).map(x=>({m:mealById(x.id),t:mealTime(day,x).t}));
 const kTag=m=>!KW()?'':isMeat(m)?' · 🥩 בשרי':isDairy(m)?' · 🥛 חלבי':'';
 const baseId=id=>String(id).replace(/_gf$/,'');const mLove=m=>(P().mealLike||[]).includes(baseId(m.id)),mBan=m=>(P().mealBan||[]).includes(baseId(m.id));
-function mealOK0(m){return!m.del&&!(P().fit===false&&FIT.has(baseId(m.id)))&&m.i.every(([k])=>foodOK(k))&&(!m.gf||excl().has('gluten'))&&!(KW()&&isMeat(m)&&isDairy(m))}
+function mealOK0(m){return!m.del&&!(MEALX[baseId(m.id)]||[]).some(t=>excl().has(t))&&!(P().fit===false&&FIT.has(baseId(m.id)))&&m.i.every(([k])=>foodOK(k))&&(!m.gf||excl().has('gluten'))&&!(KW()&&isMeat(m)&&isDairy(m))}
 const mealOK=m=>mealOK0(m)&&!mBan(m);
 // האם הארוחה מתאימה למשבצת: כשיש בעיית סוכר, בלי מזון שמעלה סוכר מהר ובלי ארוחה שגם במנה קטנה עוברת את התקרה
 function slotOK(m,slot){if(!sugarIssue())return true;if(slot==='t'||TREAT.has(m.id)){const mn=m.i.map(([k,g])=>[k,FOODS[k].u?ENG.stepOf(k):g*.5]);return ENG.nut(mn).gl<=ENG.glCap('t',true)}if(ENG.fastSugar(m.id))return false;return ENG.nut(m.i).gl*.45<=ENG.glCap(slot==='x'?'s':slot,true)}
@@ -197,7 +220,7 @@ function mealScore(m){const n=ENG.nut(m.i);let s=0,t=0;m.i.forEach(([k,g])=>{con
 const WORK={desk:['משרד / ישיבה רוב היום',1.25],mix:['ישיבה וגם הליכה',1.35],stand:['עמידה ותנועה רוב היום',1.5],phys:['עבודה פיזית',1.7]};
 let DPC={};// סדר יום לכל תאריך, מתנקה בכל ציור מסך
 function dplan(d){if(DPC[d])return DPC[d];const p=P(),kg=+p.w||70;const W=dayWorkouts(d).map(w=>{const b=burn(w,kg);let s=null;if(w.t)s=ENG.T2M(w.t);else if(w.at){const x=new Date(w.at);s=x.getHours()*60+x.getMinutes()}return{s,dur:Math.round(b.min),net:b.net,type:w.type,name:w.name}});
- const R=ENG.dayPlan({wake:ENG.T2M(p.wake)??390,bed:ENG.T2M(p.bed)??1350,levo:levo(),sugar:sugarIssue(),W,back:workDay(d)&&p.back?ENG.T2M(p.back):null,din:shabOn()&&wd(d)===5&&!inTrip(d)?ENG.T2M(shabTime()):null});
+ const R=ENG.dayPlan({wake:ENG.T2M(p.wake)??390,bed:ENG.T2M(p.bed)??1350,levo:levo(),sugar:sugarIssue()&&!hypoMed(),W,back:workDay(d)&&p.back?ENG.T2M(p.back):null,din:shabOn()&&wd(d)===5&&!inTrip(d)?ENG.T2M(shabTime()):null});
  // חטיף לפני אימון צמוד לארוחת הביניים: מוותרים על הביניים
  const pre=R.slots.find(x=>x.slot==='pre');if(pre)R.slots=R.slots.filter(x=>x.slot!=='s'||Math.abs(x.t-pre.t)>120);R.W=W;return DPC[d]=R}
 const baseSlots=day=>day.meals.filter(m=>m.slot!=='x'&&m.slot!=='t'&&!m.auto).map(m=>m.slot).sort().join();
@@ -361,7 +384,7 @@ async function setPass(v){if(admLocked()){admNo();return}v=(v||'').trim();try{v?
  try{await proxyCall({ping:1});m.textContent='✓ הקוד נכון. צילום צלחת, בדיקות ותוויות עובדים בלי מפתח.'}catch(e){m.textContent='⚠️ '+e.message}}
 async function claude(content,schema,system){const k=KEY();if(!k&&AIP)return viaProxy(content,schema,system);AIKIND='photo';if(!k)throw new Error('הצילום עוד לא זמין. אפשר להוסיף ידנית.');
  if(isGem(k))return gemini(k,content,schema,system);
- SDK=SDK||(await import('https://esm.sh/@anthropic-ai/sdk')).default;
+ SDK=SDK||(await import('https://esm.sh/@anthropic-ai/sdk@1.25.0')).default;
  const client=new SDK({apiKey:k,dangerouslyAllowBrowser:true});
  const req={model:'claude-opus-5-5',max_tokens:8000,betas:['server-side-fallback-2026-07-01'],fallbacks:'default',
   output_config:{effort:'low',format:{type:'json_schema',schema}},system,messages:[{role:'user',content}]};
@@ -729,7 +752,7 @@ function vShop(){const w=pkgWin(),all=weekList(w).filter(x=>FOODS[x.k].q),L=all.
  let h='';
  if(ME.pkg&&ME.pkg.to>=TODAY())h+=`<div class="card"><h2>✅ החבילה של השבוע נקנתה</h2><p class="small">${fmtD(ME.pkg.from)} עד ${fmtD(ME.pkg.to)}${ME.pkg.chain?' · '+esc(ME.pkg.chain):''}${ME.pkg.total?' · '+nis(ME.pkg.total):''}</p><p class="tiny">התפריט בימים האלה נעול למוצרים שקנית. גם "החלף" בתפריט בוחר רק ממה שיש בבית.</p><button class="btn sm" onclick="if(confirm('לבטל את סימון הקנייה?')){ME.pkg=null;save();render()}">ביטול סימון</button></div>`;
  h+=`<div class="card"><h2>📦 החבילה השבועית לסופר</h2><p class="small"><b>${DFULL[wd(w.from)]} ${fmtD(w.from)} עד ${DFULL[wd(w.to)]} ${fmtD(w.to)}</b> · ${L.length} מוצרים · כל מה שצריך לתפריט של השבוע, בקנייה אחת.</p>
- <div class="row" style="flex-wrap:wrap;gap:4px;margin:6px 0"><span class="tiny">יום קניות:</span>${DN.map((d,i)=>`<button class="chip" style="min-width:0;padding:4px 7px;margin:1px" aria-pressed="${shopDay()===i}" onclick="setP('shopDay',${i},1)">${d}</button>`).join('')}</div>`;
+ <div class="row" style="flex-wrap:wrap;gap:4px;margin:6px 0"><span class="tiny">יום קניות:</span>${DN.map((d,i)=>`<button class="chip" style="min-width:36px;min-height:36px;justify-content:center;padding:4px 7px;margin:1px" aria-pressed="${shopDay()===i}" onclick="setP('shopDay',${i},1)">${d}</button>`).join('')}</div>`;
  if(!CART)h+=`<button class="btn pri full" id="prBtn" onclick="showPrices()">₪ כמה תעלה החבילה בכל רשת?</button><p class="tiny" id="cartMsg">המחירים מגיעים מסל הקניות החכם (הורדה של כ-10MB בפעם הראשונה).</p>`;
  else if(!C.length)h+=`<p class="tiny" id="cartMsg">לא מצאתי רשת אחת שיש בה כמעט את כל החבילה. הסל החכם יודע לחלק את הקנייה בין כמה רשתות.</p><div class="grid2" style="margin-top:8px"><button class="btn pri" onclick="toCart()">📤 לסל החכם</button><button class="btn" onclick="copyPkg()">📋 העתק את החבילה</button></div>`;
  else{const top=C.slice(0,4),max=Math.max(...C.filter(x=>!x.miss.length).map(x=>x.t),0);
@@ -750,7 +773,7 @@ function vShop(){const w=pkgWin(),all=weekList(w).filter(x=>FOODS[x.k].q),L=all.
  if(!CART&&localStorage.getItem('diet-prices'))showPrices()}
 // פריטים שהוספתי ידנית: חד-פעמיים (ME.shopX) וקבועים מהפרופיל (staplesX), שמופיעים כל שבוע
 function shopXList(){const wk=pkgWin().from,D=(ME.shopXD||{})[wk]||[];return[...(P().staplesX||[]).map((x,i)=>({...x,id:'s'+i+x.n,fix:1,done:D.includes('s'+i+x.n)})),...(ME.shopX||[])]}
-const xRow=x=>`<div class="prod xrow${x.done?' done':''}"><button class="xchk" onclick="shopTog('${esc(x.id)}',${x.fix?1:0})" aria-label="קניתי">${x.done?'✓':''}</button><div class="grow"><div class="t">${esc(x.n)}</div><div class="tiny">${x.fix?'⭐ קבוע מהפרופיל':'✍️ הוספתי'}</div></div>${x.fix?'':`<button class="x" onclick="shopDel('${x.id}')" aria-label="מחיקה">✕</button>`}</div>`;
+const xRow=x=>`<div class="prod xrow${x.done?' done':''}"><button class="xchk" onclick="shopTog(${jq(x.id)},${x.fix?1:0})" aria-label="קניתי">${x.done?'✓':''}</button><div class="grow"><div class="t">${esc(x.n)}</div><div class="tiny">${x.fix?'⭐ קבוע מהפרופיל':'✍️ הוספתי'}</div></div>${x.fix?'':`<button class="x" onclick="shopDel('${x.id}')" aria-label="מחיקה">✕</button>`}</div>`;
 function shopAdd(g,fix){openSheet(`<h2>➕ ${fix?'מוצר קבוע':'להוסיף לרשימה'}</h2><div>${CATS.map(c=>`<button class="chip" aria-pressed="${c===g}" onclick="this.parentNode.querySelectorAll('.chip').forEach(b=>b.setAttribute('aria-pressed',b===this));SXG='${c}'">${c}</button>`).join('')}</div>
  <input class="in" id="sxN" placeholder="למשל: במבה, שימורי תירס, נייר טואלט" style="margin-top:10px" onkeydown="if(event.key==='Enter')shopAddGo(${fix?1:0})"><button class="btn pri full" style="margin-top:8px" onclick="shopAddGo(${fix?1:0})">הוספה</button>`);SXG=g;setTimeout(()=>$('sxN').focus(),50)}
 let SXG='';function shopAddGo(fix){const n=$('sxN').value.trim();if(!n)return;if(fix){(P().staplesX=P().staplesX||[]).push({g:SXG,n})}else(ME.shopX=ME.shopX||[]).push({id:'x'+Date.now(),g:SXG,n,done:false});save();closeSheet();render();toast('נוסף ל'+SXG)}
@@ -784,7 +807,7 @@ async function labelGo(file){const o=$('lblOut');o.innerHTML='<p><span class="sp
  try{const d=await shrink(file,1600);const x=await claude([img(d),{type:'text',text:'קרא את טבלת הערכים התזונתיים ל-100 גרם (או 100 מ"ל). name: שם המוצר אם רואים, אחרת סוג המוצר. sodium במיליגרם. ערך שלא מופיע = 0.'}],LABEL,'אתה קורא תוויות מזון במדויק.');
   const S=score([x.kcal,x.protein,x.carbs,x.fat,x.fiber,x.sugar,x.sodium,x.satfat],x.sugar>20?['gi']:[],x.name);
   o.innerHTML=`<div class="card"><div class="row">${scoreEl(S.s)}<div class="grow"><b>${esc(x.name)}</b><div class="small muted">${S.why.map(esc).join(' · ')||'מאוזן'}</div></div></div>
-  <div class="kv"><span>קלוריות</span><b>${x.kcal}</b></div><div class="kv"><span>חלבון</span><b>${x.protein} ג׳</b></div><div class="kv"><span>סוכר</span><b>${x.sugar} ג׳</b></div><div class="kv"><span>נתרן</span><b>${x.sodium} מ"ג</b></div></div>`}catch(e){o.innerHTML=`<div class="note">${errH(e)}</div>`}}
+  <div class="kv"><span>קלוריות</span><b>${esc(x.kcal)}</b></div><div class="kv"><span>חלבון</span><b>${esc(x.protein)} ג׳</b></div><div class="kv"><span>סוכר</span><b>${esc(x.sugar)} ג׳</b></div><div class="kv"><span>נתרן</span><b>${esc(x.sodium)} מ"ג</b></div></div>`}catch(e){o.innerHTML=`<div class="note">${errH(e)}</div>`}}
 
 // ===== מסך: מדדים =====
 function vMetrics(){let h=`<div class="seg" style="margin-top:10px"><button aria-pressed="${mtab==='labs'}" onclick="mtab='labs';render()">🩸 בדיקות</button><button aria-pressed="${mtab==='g'}" onclick="mtab='g';render()">📈 סוכר</button><button aria-pressed="${mtab==='w'}" onclick="mtab='w';render()">⚖️ משקל</button><button aria-pressed="${mtab==='n'}" onclick="mtab='n';render()">🩺 הערות</button></div>`;
@@ -823,10 +846,10 @@ function labPhotoSheet(){openSheet(`<h2>📷 צילום בדיקות דם</h2><p
 let labRes=null;
 async function labGo(file){const o=$('labOut');o.innerHTML='<p><span class="spin"></span> קורא את הבדיקות…</p>';
  try{const d=await shrink(file,2000);AIKIND='labs';labRes=await claude([img(d),{type:'text',text:`קרא את כל תוצאות הבדיקות בעמוד. date: תאריך הבדיקה YYYY-MM-DD. לכל בדיקה: key אחד מהרשימה אם מתאים (${LABS.map(l=>l.k+'='+l.a[0]).join(', ')}), אחרת "other". name: שם הבדיקה כמו שכתוב. value: מספר. unit: היחידה. lo/hi: טווח הייחוס שמודפס (null אם אין). אם היחידה שונה מהיחידה הרגילה (${LABS.map(l=>l.k+':'+l.u).join(', ')}), המר את הערך ואת הטווח ליחידה הרגילה.`}],LABSCH,'אתה קורא דוחות מעבדה במדויק. לא ממציא ערכים.');
-  o.innerHTML=`<div class="card">${labRes.tests.map(t=>`<div class="kv"><span>${esc(t.name)}</span><b>${t.value} <span class="tiny">${esc(t.unit)}</span></b></div>`).join('')}</div><button class="btn pri full" onclick="labSave()">שמירת ${labRes.tests.length} בדיקות</button>`}catch(e){o.innerHTML=`<div class="note">${errH(e)}</div>`}}
+  o.innerHTML=`<div class="card">${labRes.tests.map(t=>`<div class="kv"><span>${esc(t.name)}</span><b>${esc(t.value)} <span class="tiny">${esc(t.unit)}</span></b></div>`).join('')}</div><button class="btn pri full" onclick="labSave()">שמירת ${labRes.tests.length} בדיקות</button>`}catch(e){o.innerHTML=`<div class="note">${errH(e)}</div>`}}
 function addLabs(date,tests){let t=ME.labs.find(x=>x.date===date);if(!t){t={date,tests:[]};ME.labs.push(t)}
  tests.forEach(n=>{const id=n.k||n.n;t.tests=t.tests.filter(x=>(x.k||x.n)!==id);t.tests.push(n)});save()}
-function labSave(){const R=labRes;addLabs(/^\d{4}-\d\d-\d\d$/.test(R.date)?R.date:TODAY(),R.tests.map(t=>({k:t.key!=='other'&&labDef(t.key)?t.key:undefined,n:t.name,v:t.value,u:t.unit,lo:t.lo??undefined,hi:t.hi??undefined})));
+function labSave(){const R=labRes;addLabs(/^\d{4}-\d\d-\d\d$/.test(R.date)?R.date:TODAY(),R.tests.map(t=>({k:t.key!=='other'&&labDef(t.key)?t.key:undefined,n:t.name,v:isFinite(+t.value)?+t.value:String(t.value??'').replace(/[<>]/g,''),u:t.unit,lo:t.lo??undefined,hi:t.hi??undefined})));
  closeSheet();refit();render();toast('הבדיקות נשמרו')}
 function labManualSheet(){openSheet(`<h2>✍️ הזנת בדיקה</h2><label class="f"><span>בדיקה</span><select class="in" id="lK">${LABS.map(l=>`<option value="${l.k}">${esc(l.n)} (${l.u})</option>`).join('')}</select></label>
  <div class="grid2"><label class="f"><span>ערך</span><input class="in" id="lV" type="number" step="any" inputmode="decimal"></label><label class="f"><span>תאריך</span><input class="in" id="lD" type="date" value="${TODAY()}"></label></div>
@@ -871,12 +894,13 @@ function doCheckin(){const kg=+$('cK').value,en=+$('cE').value,hu=+$('cH').value
  if(!ms){if(!prev&&!tr)msg='זו השקילה הראשונה. כדי לדייק: להישקל לפחות 3 פעמים בשבוע, בבוקר, באותם תנאים.';
  else{const wk=tr?-tr.perWeek:(prev.kg-kg)/Math.max(1,(new Date(TODAY())-new Date(prev.date))/864e5)*7,how=tr?`לפי קו המגמה של ${tr.n} שקילות`:'לפי שתי השקילות האחרונות';
   if(ad<.5)msg=`${how}: שינוי של ${r(-wk,2)} ק"ג בשבוע. לא משנים יעד כשרוב התפריט לא בוצע: קודם ננסה לעמוד בו.`;
-  else if(p.goal==='lose'){if(wk<exp*.35&&(tr?tr.span>=14:true)){d=-100;msg=`${how}: ירידה של ${r(wk,2)} ק"ג בשבוע, פחות מהמתוכנן (${exp}). מורידים 100 קלוריות ביום.`}
-   else if(wk>Math.max(1,kg*.01)||(wk>exp*1.6&&(en<=2||hu>=4))){d=+120;msg=`${how}: ירידה של ${r(wk,2)} ק"ג בשבוע, מהר מדי${en<=2?' ועם מעט אנרגיה':''}. מוסיפים 120 קלוריות כדי לשמור על השריר.`}
+  else if(p.goal==='lose'){if(wk<exp*.35&&(tr?tr.span:(new Date(TODAY())-new Date(prev.date))/864e5)>=14){d=-100;msg=`${how}: ירידה של ${r(wk,2)} ק"ג בשבוע, פחות מהמתוכנן (${exp}). מורידים 100 קלוריות ביום.`}
+   else if(wk>Math.max(kg*.01,exp*1.3)||(wk>exp*1.6&&(en<=2||hu>=4))){d=+120;msg=`${how}: ירידה של ${r(wk,2)} ק"ג בשבוע, מהר מדי${en<=2?' ועם מעט אנרגיה':''}. מוסיפים 120 קלוריות כדי לשמור על השריר.`}
    else msg=`${how}: ירידה של ${r(wk,2)} ק"ג בשבוע. ${wk>=exp*.35?'בקצב טוב, ממשיכים 👏':'עוד מוקדם לשנות: מחכים לשבועיים של נתונים.'}`}
   else if(p.goal==='gain'){const g=-wk;if(g<.1){d=120;msg='העלייה איטית: מוסיפים 120 קלוריות.'}else if(g>.5){d=-100;msg='העלייה מהירה מדי: מורידים 100 קלוריות.'}else msg='עלייה בקצב טוב.'}
   else{if(Math.abs(wk)>.3){d=wk>0?100:-100;msg='המשקל זז: מכווננים ב-100 קלוריות כדי לשמור עליו יציב.'}else msg='המשקל יציב 👍'}
   if(hu>=4&&!d)msg+=' רעב גבוה: כדאי להוסיף ירקות, חלבון ושתייה לכל ארוחה.'}}
+ if(d<0&&protect()){d=0;msg+=' במצב שסומן בפרופיל לא מורידים קלוריות.'}
  if(d<0){const T=targets(nextRest());if(T.kcal-T.ex*.85<=T.floor+5){d=0;msg+=' היעד כבר ברצפה הבטוחה, אז לא מורידים עוד קלוריות: עדיף להוסיף תנועה (הליכה יומית).'}}
  ME.adj=Math.max(-500,Math.min(500,(ME.adj||0)+d));ME.checkins.push({date:TODAY(),kg,en,hu,ad,d,msg});refit();save();
  openSheet(`<h2>תוצאה</h2><div class="note">${esc(msg)}</div><div class="kv"><span>יעד יומי חדש (יום מנוחה)</span><b>${targets(addDays(TODAY(),1)).kcal}</b></div><button class="btn pri full" onclick="closeSheet();render()">סגור</button>`)}
@@ -977,7 +1001,7 @@ function vProfile(){const p=P(),T=targets();const chips=(arr,opts,field)=>Object
  <div class="grid2" style="margin-bottom:8px"><button class="btn sm" onclick="setVer('*','reg')">הכל רגיל</button><button class="btn sm" onclick="setVer('*','whole')">הכל מלא ורזה</button></div>
  <div class="vrow"><b>🏃 מוצרי פיטנס ודיאט</b><div class="seg"><button aria-pressed="${p.fit!==false}" onclick="setFit(true)">כן</button><button aria-pressed="${p.fit===false}" onclick="setFit(false)">רק אוכל רגיל</button></div><div class="tiny">דגני בוקר וחטיפים בסגנון פיטנס, חטיף ומשקה חלבון, לחם קל, פריכיות, יוגורט 0%, משקה שקדים או סויה${sugarIssue()?'. ⚕️ עם סוכר גבוה מוצעים רק המוצרים שלא מקפיצים סוכר, לבדוק מול רופא / דיאטנית':''}</div></div>
  ${VERS.map(v=>{const c=verOf(v),A=FOODS[v.o[0][0]],B=FOODS[c],dk=Math.round(B.v[0]-A.v[0]),df=B.v[4]-A.v[4];return `<div class="vrow"><b>${v.n}</b><div class="seg">${v.o.map(([k,l])=>`<button aria-pressed="${c===k}" onclick="setVer('${v.b}','${k}')">${l}</button>`).join('')}</div>${c!==v.o[0][0]?`<div class="tiny">${dk?`${dk>0?'+':'−'}${Math.abs(dk)} קל׳ ל-100 ג׳`:'כמעט אותן קלוריות'}${Math.abs(df)>=1?` · סיבים: ${r(B.v[4],1)} ג׳ במקום ${r(A.v[4],1)}`:''}${df<-1?', פחות שובע':''}${sugarIssue()&&GI[c]>(GI[v.b]||0)+5?' · ⚕️ עם סוכר גבוה עדיף מלא, לבדוק מול רופא / דיאטנית':''}</div>`:''}</div>`}).join('')}</div>`;
- h+=`<div class="card"><h2>🩺 בריאות ${MD}</h2>${p.sex==='f'?`<label class="f"><span>הריון או הנקה</span><select class="in" onchange="setP('preg',this.value)">${[['','לא'],['preg','בהריון'],['nurse','מניקה']].map(([k,n])=>`<option value="${k}" ${(p.preg||'')===k?'selected':''}>${n}</option>`).join('')}</select></label>${p.preg?`<div class="note small">${p.preg==='preg'?'בהריון אין תפריט לירידה במשקל, ויוצאים מהתפריט גבינות מלוחות (פטה, בולגרית) וסושי.':'בהנקה אין תפריט לירידה במשקל.'} ⚕️ לבדוק מול רופא / דיאטנית</div>`:''}`:''}
+ h+=`<div class="card"><h2>🩺 בריאות ${MD}</h2>${p.sex==='f'?`<label class="f"><span>הריון או הנקה</span><select class="in" onchange="setP('preg',this.value)">${[['','לא'],['preg','בהריון'],['nurse','מניקה']].map(([k,n])=>`<option value="${k}" ${(p.preg||'')===k?'selected':''}>${n}</option>`).join('')}</select></label>${p.preg?`<div class="note small">${p.preg==='preg'?'בהריון אין תפריט לירידה במשקל, ויוצאים מהתפריט גבינות מלוחות (פטה, בולגרית) וסושי.':'בהנקה אין תפריט לירידה במשקל.'} הצורך בקלוריות בהריון ובהנקה גבוה מהרגיל, והאפליקציה לא מחשבת את התוספת: קובעים אותה מול רופא או דיאטנית. ⚕️ לבדוק מול רופא / דיאטנית</div>`:''}`:''}
  <label class="f"><span>הפרעת אכילה, עכשיו או בעבר</span><select class="in" onchange="setP('ed',this.value==='1')">${[['0','לא'],['1','כן']].map(([k,n])=>`<option value="${k}" ${(p.ed?'1':'0')===k?'selected':''}>${n}</option>`).join('')}</select></label><h3>אבחנות</h3><div>${chips(p.diag||[],Object.fromEntries(Object.entries(DIAG).map(([k,d])=>[k,d.n])),'diag')}</div>
  <p class="tiny" style="margin:8px 0 0">✍️ אחר: אבחנה שלא ברשימה. היא תופיע בדוח לרופא, אבל התפריט לא משתנה לפיה. ${MD}</p>${tagList('diagX','למשל: אנמיה, מיגרנה')}
  <h3>תרופות ותוספים</h3>${tagList('meds','שם התרופה + מינון')}
@@ -1034,7 +1058,7 @@ async function syncUp(quiet){const c=codeGet();if(!c||SYB)return;SYB=1;try{const
 function syncSoon(){if(!codeGet())return;try{localStorage.setItem('diet-dirty','1')}catch(e){}clearTimeout(SYT);SYT=setTimeout(()=>syncUp(1),30000)}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&codeGet()&&localStorage.getItem('diet-dirty')){clearTimeout(SYT);syncUp(1)}});
 window.addEventListener('online',()=>{if(codeGet()&&localStorage.getItem('diet-dirty'))syncUp(1)});
-async function codeNew(){const r=crypto.getRandomValues(new Uint8Array(12)),c=[...r].map(x=>CA[x%CA.length]).join('');localStorage.setItem('diet-code',c);await syncUp(1);codeSheet(1)}
+async function codeNew(){const r=crypto.getRandomValues(new Uint8Array(12)),c=[...r].map(x=>CA[x%CA.length]).join('');localStorage.setItem('diet-code',c);localStorage.removeItem('diet-sync');await syncUp(1);codeSheet(1);if(!+localStorage.getItem('diet-sync'))toast('הקוד נוצר, אבל הגיבוי הראשון עוד לא עלה. הוא יעלה כשיהיה חיבור.')}
 function codeSheet(fresh){const c=codeGet(),t=+localStorage.getItem('diet-sync')||0;
  openSheet(c?`<h2>🔐 הקוד האישי שלך</h2>${fresh?'<div class="note small"><b>חשוב לשמור את הקוד עכשיו</b>בצילום מסך, בפתק או בהודעה לעצמך. בלי הקוד אי אפשר לשחזר את המידע, וגם אנחנו לא יכולים: אין לנו אותו.</div>':''}
   <div dir="ltr" style="font:700 28px/1.3 monospace;text-align:center;letter-spacing:2px;margin:14px 0;user-select:all">${codeFmt(c)}</div>
@@ -1045,11 +1069,11 @@ function codeSheet(fresh){const c=codeGet(),t=+localStorage.getItem('diet-sync')
  :`<h2>🔐 גיבוי בענן עם קוד אישי</h2><p class="small">מקבלים קוד של 12 תווים. כל המידע מגובה לבד, <b>נעול בקוד הזה עוד בטלפון</b>, כך שגם אנחנו לא יכולים לקרוא אותו. טלפון חדש או טלפון שאבד: מקלידים את הקוד וכל המידע חוזר.</p>
   <button class="btn pri full" onclick="codeNew()">✨ יצירת קוד אישי</button><button class="btn full" style="margin-top:8px" onclick="codeRestoreSheet()">יש לי כבר קוד</button>`)}
 async function codeCopy(){try{await navigator.clipboard.writeText(codeFmt(codeGet()));toast('הקוד הועתק')}catch(e){toast('אפשר לסמן את הקוד ולהעתיק')}}
-async function codeDel(){if(!confirm('למחוק את הגיבוי מהשרת?'))return;try{const{id}=await codeKeys(codeGet());await syncCall({op:'del',id});localStorage.removeItem('diet-code');localStorage.removeItem('diet-sync');closeSheet();render();toast('הגיבוי נמחק מהשרת')}catch(e){toast('לא הצלחתי למחוק. אפשר לנסות שוב.')}}
+async function codeDel(){if(admLocked()){admNo();return}if(!confirm('למחוק את הגיבוי מהשרת?'))return;try{const{id}=await codeKeys(codeGet());await syncCall({op:'del',id});localStorage.removeItem('diet-code');localStorage.removeItem('diet-sync');closeSheet();render();toast('הגיבוי נמחק מהשרת')}catch(e){toast('לא הצלחתי למחוק. אפשר לנסות שוב.')}}
 function codeRestoreSheet(){openSheet(`<h2>🔐 שחזור עם קוד אישי</h2><label class="f"><span>הקוד (12 תווים)</span><input class="in" id="cIn" dir="ltr" autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX" style="font-family:monospace;font-size:20px;text-align:center"></label><button class="btn pri full" onclick="codeRestore($('cIn').value)">שחזור</button><p class="small" id="cMsg"></p>`)}
-async function codeRestore(v){const c=codeClean(v),m=$('cMsg');if(!codeOK(c)){m.textContent='הקוד צריך להיות 12 תווים, כמו ABCD-EFGH-JK23';return}m.innerHTML='<span class="spin"></span> מחפש…';
- try{const{id,key}=await codeKeys(c),j=await syncCall({op:'get',id}),raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:ub64(j.iv)},key,ub64(j.data)),D=JSON.parse(new TextDecoder().decode(raw));
-  if(!D||!D.people)throw new Error('bad');const n=Object.keys(D.people).length;
+async function codeRestore(v){if(typeof admLocked==='function'&&admLocked()){admNo();return}const c=codeClean(v),m=$('cMsg');if(!codeOK(c)){m.textContent='הקוד צריך להיות 12 תווים, כמו ABCD-EFGH-JK23';return}m.innerHTML='<span class="spin"></span> מחפש…';
+ try{const{id,key}=await codeKeys(c),j=await syncCall({op:'get',id}),raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:ub64(j.iv)},key,ub64(j.data)),D=cleanDB(JSON.parse(new TextDecoder().decode(raw)));
+  if(!D)throw new Error('bad');const n=Object.keys(D.people).length;
   if(DB&&Object.keys(DB.people||{}).some(k=>DB.people[k].profile?.w)&&!confirm(`נמצא גיבוי (${n} ${n===1?'אדם':'אנשים'}). להחליף את מה שיש בטלפון הזה?`)){m.textContent='';return}
   localStorage.setItem('diet1',JSON.stringify(D));localStorage.setItem('diet-code',c);localStorage.setItem('diet-sync',String(j.t||Date.now()));location.reload()}
  catch(e){m.textContent=e.status===404?'לא נמצא גיבוי עם הקוד הזה. כדאי לבדוק שהקוד הוקלד נכון.':e.name==='OperationError'?'הקוד לא מתאים לגיבוי.':'לא הצלחתי להתחבר. אפשר לנסות שוב.'}}
@@ -1073,8 +1097,8 @@ function termsGate(){if(termsOK()||navigator.webdriver||document.getElementById(
  d.innerHTML=`<div style="max-width:560px;margin:0 auto">${TERMS_HTML}<button class="btn pri full" style="margin-top:14px" onclick="termsAccept()">✓ קראתי, אפשר להתחיל</button></div>`;document.body.append(d)}
 function termsAccept(){try{localStorage.setItem('diet-terms',TERMS_V)}catch(e){}document.getElementById('termsGate')?.remove()}
 function exportData(){const b=new Blob([JSON.stringify({diet1:1,person:ME},null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=`diet-backup-${TODAY()}.json`;a.click()}
-$('impFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(admLocked()){admNo();return}try{const j=JSON.parse(await f.text());const per=j.person||j;if(!per.profile)throw 0;
- const x=Object.assign(blank(),per);x.profile=Object.assign(blank().profile,per.profile);const id='p'+Date.now();
+$('impFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(admLocked()){admNo();return}try{const j=JSON.parse(await f.text());const per=j.person||j;if(!per||typeof per!=='object'||!per.profile||typeof per.profile!=='object')throw 0;
+ const x=cleanPerson(per);const id='p'+Date.now();
  const same=Object.entries(DB.people).find(([,v])=>v.profile.name&&v.profile.name===x.profile.name);
  if(same&&confirm(`כבר יש תיק של ${x.profile.name}. להחליף אותו בקובץ?`)){DB.people[same[0]]=x;DB.cur=same[0]}else{DB.people[id]=x;DB.cur=id}
  const only=DB.people.me;if(only&&!bmr(only.profile)&&DB.cur!=='me')delete DB.people.me;
@@ -1189,7 +1213,7 @@ function repShare(){const t=$('repP').innerText;if(navigator.share)navigator.sha
 // ===== מנות שנבנו מהמקרר: נשמרות לכל אדם ונטענות לרשימת המנות =====
 // ===== אוהב/ת: כמה מנות מתאימות לכל מילה, ומנות שהמשתמש מוסיף בעצמו =====
 const likeHits=w=>MEALS.filter(m=>!/^(frtmp|c\d)/.test(m.id)&&mealOK(m)&&(m.n.includes(w)||m.i.some(([k])=>FOODS[k].n.includes(w)))).length;
-function likeList(){const L=P().likes||[];return `<div>${L.map((w,i)=>{const n=likeHits(w);return `<span class="chip" style="${n?'':'border-color:var(--warn)'}">${esc(w)} <small class="tnum" style="color:${n?'var(--ok)':'var(--warn)'}">${n?'✓ '+n+' מנות':'⚠️ אין מנה'}</small> <button class="x" onclick="P().likes.splice(${i},1);save();render()" aria-label="הסר">✕</button></span>${n?'':`<button class="chip" onclick="dishSheet('${esc(w).replace(/'/g,'')}')">➕ ליצור מנה עם ${esc(w)}</button>`}`}).join('')}</div>
+function likeList(){const L=P().likes||[];return `<div>${L.map((w,i)=>{const n=likeHits(w);return `<span class="chip" style="${n?'':'border-color:var(--warn)'}">${esc(w)} <small class="tnum" style="color:${n?'var(--ok)':'var(--warn)'}">${n?'✓ '+n+' מנות':'⚠️ אין מנה'}</small> <button class="x" onclick="P().likes.splice(${i},1);save();render()" aria-label="הסר">✕</button></span>${n?'':`<button class="chip" onclick="dishSheet(${jq(w)})">➕ ליצור מנה עם ${esc(w)}</button>`}`}).join('')}</div>
  <div class="row" style="margin-top:6px"><input class="in grow" id="add_likes" placeholder="כל מאכל או מוצר, למשל: סלמון, מוסקה, חלומי" onkeydown="if(event.key==='Enter')addTag('likes')"><button class="btn sm" onclick="addTag('likes')">הוספה</button></div>
  ${L.some(w=>!likeHits(w))?'<p class="tiny" style="margin-top:6px">⚠️ = עוד אין לי מנה עם המילה הזו. לחיצה על "ליצור מנה" מוסיפה אותה, והיא תיכנס לתפריט.</p>':''}`}
 function myDishes(){const U=(ME.custom||[]).filter(m=>m.user&&!m.del);return `${U.map(m=>{const N=ENG.nut(m.i),ok=mealOK(m);return `<div class="note small"><div class="row"><span style="font-size:22px">${m.e}</span><div class="grow"><b>${esc(m.n)}</b><div class="tiny">${m.s.map(x=>SLOT[x]).join(', ')} · ${m.i.map(([k])=>esc(FOODS[k].n.replace(/ \(.*\)/,''))).join(', ')}${ok?'':' · ⚠️ לא נכנסת לתפריט בגלל ההגדרות שלך'}</div></div><button class="btn sm" onclick="dishSheet(null,'${m.id}')">עריכה</button><button class="x" onclick="delDish('${m.id}')" aria-label="מחיקה">✕</button></div></div>`}).join('')}<button class="btn full sm" onclick="dishSheet()">➕ הוספת מנה משלי</button>`}
@@ -1307,3 +1331,5 @@ function outLog(j){const d=TODAY(),it=outOK(EATOUT[EO])[j],s=$('ooI'),i=s?+s.val
 
 // תנאי השימוש: פעם אחת בכל טלפון
 setTimeout(termsGate,300);
+if(DBBAD)setTimeout(()=>toast('המידע השמור בטלפון לא נקרא. נשמר ממנו עותק, והאפליקציה התחילה מחדש. אפשר לשחזר מגיבוי.'),1500);
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});

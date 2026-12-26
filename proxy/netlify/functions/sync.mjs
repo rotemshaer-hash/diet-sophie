@@ -29,6 +29,7 @@ export default async (req) => {
   if (len > MAX + 4096) return out(req, 413, { error: "size" });
 
   let b; try { b = await req.json(); } catch { return out(req, 400, { error: "json" }); }
+  if (!b || typeof b !== "object" || Array.isArray(b)) return out(req, 400, { error: "json" });
   const id = String(b.id || "");
   if (!/^[0-9a-f]{64}$/.test(id)) return out(req, 400, { error: "id" });
   const vault = getStore({ name: "diet-vault", consistency: "strong" });

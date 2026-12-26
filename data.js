@@ -165,7 +165,7 @@ const GI={laffa:75,bun:70,pizza:60,sushi:70,noodles:60,burekas:65,wbeans:40,spel
  schnitzel:55,gfbread:72,gfwrap:60,gfpasta:55,gfoats:55,gfschn:55,couscous:65,ptitim:65,cracker:60,corn:52,peas:48,pear:38,grapes:53,watermelon:72,hummus:10,croissant:67,choccookie:60,biscuit:70,yeastcake:65,cheesecake:50,brownie:55,icecream:55,rugelach:65,cerbar:60,milkchoc:45,halva:30,waffle:65,falafel:40,labane:30,eggplant:15,cauli:15,mozz:30,darkchoc:25,
  tomato:15,cucumber:15,pepper:15,onion:15,broccoli:15,zucchini:15,mushroom:15,lettuce:15,spinach:15,cabbage:15,gbeans:15,crushed:30,lemon:20};
 // יחס משקל אחרי בישול למשקל לפני (המשקלים בתפריט הם תמיד לפני בישול)
-const COOK={rice:2.8,quinoa:2.7,bulgur:2.6,buckwheat:2.5,pasta:2.3,lentil:2.4,chicken:.75,pargit:.72,beef:.75,salmon:.82,tilapia:.8,denis:.8,couscous:2.5,ptitim:2.3,hodu:.75,sweetp:.9,potato:.95};
+const COOK={rice:2.8,quinoa:2.7,bulgur:2.6,buckwheat:2.5,pasta:2.3,lentil:2.4,chicken:.75,pargit:.72,beef:.75,salmon:.82,tilapia:.8,denis:.8,couscous:2.5,ptitim:2.3,hodu:.75,sweetp:.9,potato:.95,steak:.75,rbeef:.72,wrice:2.8,brice:2.6,rpasta:2.3,gfpasta:2.3};
 // כמה מהמוצר שקונים באמת נאכל (דג שלם, שימורים עם נוזל)
 const YIELD={denis:.45,tuna:.8,chickpea:.6};
 // צעד העיגול ביחידות (ברירת מחדל: יחידה שלמה)
@@ -185,7 +185,7 @@ const MEALS=[
  {id:'cornsal',n:'סלט טונה ותירס עם לחם מלא',e:'🥗',s:['l','d'],i:[['tuna',140],['corn',60],['cucumber',100],['tomato',100],['bread',30],['oil',8]]},
  {id:'sabich',n:'סביח ביתי: פיתה מלאה, ביצה קשה, חציל בתנור וטחינה',e:'🥙',s:['l','d'],i:[['pita',60],['egg',116],['eggplant',120],['tahini',12],['tomato',80],['cucumber',80]]},
  {id:'labtoast',n:'סנדוויץ׳ לחם מלא עם לבנה וביצה קשה, ובצד עגבנייה או מלפפון',e:'🥪',s:['b','d'],i:[['bread',60],['labane',60],['egg',58],['cucumber',150]]},
- {id:'mozsal',n:'סלט עגבניות ומוצרלה עם לחם מלא',e:'🍅',s:['d'],i:[['mozz',70],['tomato',200],['cucumber',100],['bread',30],['oil',8],['egg',58]]},
+ {id:'mozsal',n:'סלט עגבניות ומוצרלה עם ביצה קשה ולחם מלא',e:'🍅',s:['d'],i:[['mozz',70],['tomato',200],['cucumber',100],['bread',30],['oil',8],['egg',58]]},
  {id:'omcauli',n:'חביתה עם כרובית צלויה וגבינה לבנה',e:'🍳',s:['d'],i:[['egg',116],['cauli',200],['white',100],['bread',30],['oil',6]]},
  {id:'humveg',n:'חומוס עם ירקות חתוכים',e:'🥕',s:['s'],i:[['hummus',50],['carrot',80],['cucumber',100],['pepper',80]]},
  {id:'pearnuts',n:'אגס ואגוזי מלך',e:'🍐',s:['s'],i:[['pear',170],['walnut',15]]},
@@ -213,7 +213,7 @@ const MEALS=[
  {id:'greek',n:'סלט יווני עם פטה וביצים',e:'🥗',s:['d'],i:[['feta',50],['egg',116],['tomato',150],['cucumber',150],['pepper',60],['oil',8],['bread',60]]},
  {id:'wrap',n:'טורטייה מלאה עם חזה עוף וירקות',e:'🌯',s:['d','l'],i:[['tortilla',90],['chicken',130],['lettuce',40],['tomato',80],['pepper',50],['tahini',10]]},
  {id:'israeli',n:'ארוחת ערב ישראלית: גבינות, ירקות ולחם',e:'🧀',s:['d'],i:[['cottage',125],['bulgar',50],['bread',60],['cucumber',120],['tomato',120],['pepper',60]]},
- {id:'lentsoup',n:'מרק עדשים כתומות עם לחם מלא',e:'🍲',s:['d'],i:[['lentil',70],['carrot',80],['onion',50],['oil',5],['bread',60],['white',100]]},
+ {id:'lentsoup',n:'מרק עדשים כתומות עם לחם מלא וגבינה לבנה',e:'🍲',s:['d'],i:[['lentil',70],['carrot',80],['onion',50],['oil',5],['bread',60],['white',100]]},
  {id:'cottuna',n:'קערת קוטג׳, טונה וירקות',e:'🥒',s:['d','s'],i:[['cottage',250],['tuna',80],['cucumber',100],['pepper',60]]},
  // ביניים
  {id:'apple',n:'תפוח ושקדים',e:'🍎',s:['s'],i:[['apple',180],['almond',20]]},
@@ -255,12 +255,12 @@ const MEALS=[
  {id:'buychick',n:'סלט קנוי עם חזה עוף',e:'🥗',s:['l'],i:[['chicken',130],['lettuce',80],['tomato',120],['cucumber',120],['pepper',50],['oil',10],['bread',30]],h:'רוטב בצד, בלי קרוטונים.'},
  {id:'buytuna',n:'סלט קנוי עם טונה וביצה',e:'🥗',s:['l'],i:[['tuna',110],['egg',58],['lettuce',80],['tomato',120],['cucumber',120],['oil',10],['bread',30]],h:'רוטב בצד, בלי קרוטונים.'},
  {id:'buyegg',n:'סלט קנוי עם ביצים וגבינה בולגרית',e:'🥗',s:['l'],i:[['egg',116],['bulgar',50],['lettuce',80],['tomato',120],['cucumber',120],['oil',10],['bread',30]],h:'רוטב בצד, בלי קרוטונים.'},
- {id:'buysand',n:'כריך בלחם מלא עם חזה עוף או טונה וירקות',e:'🥪',s:['l'],i:[['bread',75],['chicken',100],['lettuce',40],['tomato',80],['cucumber',80],['tahini',10]],h:'כריך רגיל, בלי מיונז. טחינה או חרדל במקום.'},
+ {id:'buysand',n:'כריך בלחם מלא עם חזה עוף וירקות',e:'🥪',s:['l'],i:[['bread',75],['chicken',100],['lettuce',40],['tomato',80],['cucumber',80],['tahini',10]],h:'כריך רגיל, בלי מיונז. טחינה או חרדל במקום.'},
  {id:'buygrill',n:'מנת עוף בגריל עם סלט וחצי מנת אורז',e:'🍗',s:['l'],i:[['chicken',150],['rice',45],['tomato',120],['cucumber',120],['lettuce',50],['oil',10]],h:'חצי מנת אורז, הרבה סלט.'},
  {id:'eggsgo',n:'סנדוויץ׳ 2 ביצים קשות בלחם מלא, ובצד מלפפון',e:'🥚',s:['b'],i:[['egg',116],['bread',45],['cucumber',100]]},
  {id:'grkbowl',n:'יוגורט יווני עם פירות יער ואגוזי מלך',e:'🫐',s:['s','post'],i:[['greek',200],['berries',80],['walnut',12]]},
  {id:'grkapple',n:'יוגורט יווני עם תפוח ושקדים',e:'🍏',s:['s','post'],i:[['greek',200],['apple',90],['almond',10]]},
- {id:'grkveg',n:'יוגורט יווני עם מלפפון, שמן זית ולחם מלא',e:'🥒',s:['d','s'],i:[['greek',250],['cucumber',150],['oil',5],['bread',45],['egg',58]]},
+ {id:'grkveg',n:'יוגורט יווני עם מלפפון, שמן זית, ביצה קשה ולחם מלא',e:'🥒',s:['d','s'],i:[['greek',250],['cucumber',150],['oil',5],['bread',45],['egg',58]]},
  {id:'post3',n:'יוגורט חלבון, פירות יער ושקדים',e:'🫐',s:['post','s'],i:[['pyog',250],['berries',100],['almond',15]]},
  {id:'post4',n:'טונה, לחם מלא וירקות',e:'🐟',s:['post'],i:[['tuna',120],['bread',60],['tomato',100],['cucumber',100],['oil',5]]},
  {id:'post5',n:'חביתה בטורטייה מלאה עם ירקות',e:'🌯',s:['post'],i:[['egg',116],['tortilla',60],['tomato',80],['lettuce',40],['oil',5]]},
@@ -285,7 +285,7 @@ const MEALS=[
  {id:'humtoast',n:'סנדוויץ׳ חומוס בלחם מלא, ובצד עגבנייה או מלפפון',e:'🥪',s:['b','s'],i:[['bread',60],['hummus',60],['tomato',150]]},
  {id:'crtoast',n:'סנדוויץ׳ גבינת שמנת בלחם מלא, ובצד עגבנייה או מלפפון',e:'🥯',s:['b','d'],i:[['bread',60],['creaml',30],['cucumber',150]]},
  {id:'pbtoast',n:'סנדוויץ׳ חמאת בוטנים בלחם מלא, ובצד תפוח',e:'🥜',s:['b'],i:[['bread',60],['pbutter',15],['apple',100]]},
- {id:'avtoast',n:'סנדוויץ׳ אבוקדו בלחם מלא, ובצד עגבנייה או מלפפון',e:'🥑',s:['b'],i:[['bread',60],['avocado',50],['tomato',150],['almond',15]]},
+ {id:'avtoast',n:'סנדוויץ׳ אבוקדו בלחם מלא עם שקדים, ובצד עגבנייה או מלפפון',e:'🥑',s:['b'],i:[['bread',60],['avocado',50],['tomato',150],['almond',15]]},
  {id:'lentbowl',n:'מג׳דרה טבעונית: עדשים, אורז וטחינה, ובצד עגבנייה או מלפפון',e:'🍛',s:['l','d'],i:[['lentil',60],['rice',35],['onion',60],['oil',6],['tahini',15],['cucumber',150]]},
  {id:'tofusal',n:'סלט טופו אפוי, קינואה וירקות',e:'🥗',s:['l','d'],i:[['tofu',180],['quinoa',35],['cucumber',100],['tomato',100],['pepper',60],['oil',6],['lemon',10]]},
  {id:'chsal',n:'סלט גרגירי חומוס, ירקות וטחינה עם פיתה מלאה',e:'🥙',s:['l','d'],i:[['chickpea',150],['tomato',120],['cucumber',120],['onion',20],['tahini',15],['pita',40]]},
@@ -328,7 +328,7 @@ const MEALS=[
  {id:'mxchr',n:'חזה עוף בגריל עם אורז, ובצד עגבנייה או מלפפון',e:'🍗',s:['l','d'],i:[['chicken',150],['oil',5],['rice',60],['cucumber',150]]},
  {id:'mxchp',n:'חזה עוף בגריל עם תפוח אדמה אפוי, ובצד עגבנייה או מלפפון',e:'🍗',s:['l','d'],i:[['chicken',150],['oil',5],['potato',220],['cucumber',150]]},
  {id:'mxchs',n:'חזה עוף בגריל עם פסטה מלאה, ובצד עגבנייה או מלפפון',e:'🍗',s:['l','d'],i:[['chicken',150],['oil',5],['pasta',70],['cucumber',150]]},
- {id:'mxchm',n:'חזה עוף בגריל עם פירה (עם שמן זית), ובצד עגבנייה או מלפפון',e:'🍗',s:['l','d'],i:[['chicken',150],['oil',5],['potato',220],['oil',5],['cucumber',150]]},
+ {id:'mxchm',n:'חזה עוף בגריל עם פירה (עם שמן זית), ובצד עגבנייה או מלפפון',e:'🍗',s:['l','d'],i:[['chicken',150],['potato',220],['oil',10],['cucumber',150]]},
  {id:'mxscm',n:'שניצל אפוי עם פירה (עם שמן זית), ובצד עגבנייה או מלפפון',e:'🍗',s:['l','d'],i:[['schnitzel',140],['potato',220],['oil',5],['cucumber',150]]},
  {id:'mxscf',n:'שניצל אפוי עם צ׳יפס בתנור, ובצד עגבנייה או מלפפון',e:'🍗',s:['l','d'],i:[['schnitzel',140],['ofries',170],['cucumber',150]]},
  {id:'mxscr',n:'שניצל אפוי עם אורז, ובצד עגבנייה או מלפפון',e:'🍗',s:['l','d'],i:[['schnitzel',140],['rice',60],['cucumber',150]]},
@@ -351,7 +351,7 @@ const MEALS=[
  {id:'mxslr',n:'סלמון בתנור עם אורז, ובצד עגבנייה או מלפפון',e:'🐟',s:['l','d'],i:[['salmon',150],['rice',60],['cucumber',150]]},
  {id:'mxslp',n:'סלמון בתנור עם תפוח אדמה אפוי, ובצד עגבנייה או מלפפון',e:'🐟',s:['l','d'],i:[['salmon',150],['potato',220],['cucumber',150]]},
  {id:'mxtlr',n:'אמנון בתנור עם אורז, ובצד עגבנייה או מלפפון',e:'🐟',s:['l','d'],i:[['tilapia',180],['oil',5],['rice',60],['cucumber',150]]},
- {id:'mxtlm',n:'אמנון בתנור עם פירה (עם שמן זית), ובצד עגבנייה או מלפפון',e:'🐟',s:['l','d'],i:[['tilapia',180],['oil',5],['potato',220],['oil',5],['cucumber',150]]},
+ {id:'mxtlm',n:'אמנון בתנור עם פירה (עם שמן זית), ובצד עגבנייה או מלפפון',e:'🐟',s:['l','d'],i:[['tilapia',180],['potato',220],['oil',10],['cucumber',150]]},
  {id:'mxtlf',n:'אמנון בתנור עם צ׳יפס בתנור, ובצד עגבנייה או מלפפון',e:'🐟',s:['l','d'],i:[['tilapia',180],['oil',5],['ofries',170],['cucumber',150]]},
  {id:'buyshl',n:'שווארמה עוף בלאפה',e:'🌯',s:['l'],i:[['shawarma',150],['laffa',110],['tahini',15],['tomato',60],['cucumber',60],['cabbage',40]],h:'לבקש בלי צ׳יפס בתוך הלאפה, טחינה בצד והרבה ירקות.'},
  {id:'buyshp',n:'שווארמה עוף בחצי פיתה עם ירקות וטחינה',e:'🥙',s:['l'],i:[['shawarma',110],['pita',40],['tahini',12],['tomato',60],['cucumber',60],['cabbage',40]],h:'חצי פיתה, הרבה ירקות, בלי צ׳יפס.'},
@@ -531,6 +531,10 @@ const BUYGF={buychick:['סלט קנוי עם חזה עוף, בלי לחם','רו
  buyhumv:['צלחת חומוס עם גרגירים וסלט, בלי פיתה','בלי פיתה ובלי צ׳יפס. אפשר לנגב עם ירקות.'],buyshp:['שווארמה עוף בצלחת עם ירקות וטחינה, בלי פיתה','בצלחת, בלי פיתה ובלי צ׳יפס. לשאול שאין פירורי לחם בתיבול.'],
  buyburg:['המבורגר על סלט, בלי לחמנייה ובלי צ׳יפס','בלי לחמנייה ובלי צ׳יפס (מטוגן עם מוצרים מצופים). לשאול שאין פירורי לחם בקציצה.',['dfries']],
  buysoup:['מרק עדשים מהקפטריה, בלי לחם','קערה גדולה, בלי לחם. לשאול שאין במרק גריסים או אטריות.'],buycsoup:['מרק עוף עם חתיכות עוף, בלי אטריות','קערה גדולה עם עוף וירקות, בלי אטריות ובלי שקדי מרק.']};
+// השלמת אלרגנים (לפי מתכון טיפוסי, מחמירים): תגיות למזון, ותגיות ברמת המנה למנות קנויות שהרכיב הבעייתי לא מופיע ברשימה שלהן
+const ADDT={falafel:['gluten','sesame'],kugel:['gluten'],bun:['sesame'],burekas:['sesame'],challah:['sesame'],cracker:['sesame'],croissant:['egg'],rugelach:['egg'],pbar:['soy','nuts','peanuts'],cerbar:['dairy','nuts'],milkchoc:['soy'],darkchoc:['soy'],waffle:['soy','dairy'],turkey:['preg'],steak:['purine']};
+Object.entries(ADDT).forEach(([k,T])=>{if(FOODS[k])T.forEach(t=>{if(!FOODS[k].t.includes(t))FOODS[k].t.push(t)})});
+const MEALX={buykof:['gluten','egg'],buypokes:['soy','gluten','sesame','preg'],buycsoup:['egg'],buymix:['dairy'],sw5:['sesame']};
 (()=>{const add=[];MEALS.forEach(m=>{if(!m.i.some(([k])=>GF_SUB[k]))return;
  // ארוחות קטנות (לפני/אחרי אימון) עם לחם ללא גלוטן עוברות את תקרת הסוכר: לא יוצרים להן גרסה
  if(m.s.every(x=>x==='pre'||x==='post')&&m.i.some(([k])=>k==='bread'||k==='tortilla'))return;
